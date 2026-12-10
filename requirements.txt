@@ -1,0 +1,4 @@
+# The generator itself uses only the Python standard library (no runtime dependencies).
+# These packages are needed to run the test suite.
+pytest==9.2.0
+PyYAML==6.0.4

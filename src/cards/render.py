@@ -1,0 +1,306 @@
+"""Static, theme-aware SVG cards for the profile README.
+
+All cards share the arcade's 880px design width so text renders at the same
+scale everywhere on the page. Generic glyphs only: no third-party logos.
+"""
+
+from __future__ import annotations
+
+from xml.sax.saxutils import escape
+
+from pacman.themes import FONT_MONO, FONT_SANS, Theme
+
+from . import content as C
+
+W = 880
+
+
+def _open(w: float, h: float, title: str, theme: Theme, frame: bool = True) -> list[str]:
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" '
+        f'aria-label="{escape(title)}"><title>{escape(title)}</title>',
+        f"<style>.m{{font-family:{FONT_MONO}}}.s{{font-family:{FONT_SANS}}}</style>",
+    ]
+    if frame:
+        out.append(
+            f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="14" fill="{theme.background}" stroke="{theme.border}"/>'
+        )
+    return out
+
+
+def _text_w(text: str, size: float, mono: bool = False, bold: bool = False) -> float:
+    k = 0.62 if mono else (0.6 if bold else 0.56)
+    return len(text) * size * k
+
+
+# --------------------------------------------------------------------------- hero
+
+TILE, GAP = 66, 4
+PITCH = TILE + GAP
+EMPTY_PATH = [(0, 0), (1, 0), (1, 1), (2, 1), (2, 2), (1, 2), (0, 2), (0, 1), (1, 1), (1, 0), (0, 0)]
+LOOP = 10.5
+MOVE_START, MOVE_EVERY, MOVE_LEN = 0.7, 0.42, 0.3
+
+
+def puzzle_frames() -> dict[tuple[int, int], list[tuple[float, tuple[int, int]]]]:
+    """Keyframes (time, grid position) for each tile, identified by its home cell."""
+    pos = {(c, r): (c, r) for c in range(3) for r in range(3) if (c, r) != (0, 0)}
+    empty = (0, 0)
+    for nxt in EMPTY_PATH[1:]:  # scramble
+        tile = next(t for t, p in pos.items() if p == nxt)
+        pos[tile] = empty
+        empty = nxt
+    frames = {t: [(0.0, p)] for t, p in pos.items()}
+    solve = list(reversed(EMPTY_PATH))
+    for i, nxt in enumerate(solve[1:]):
+        tile = next(t for t, p in pos.items() if p == nxt)
+        t0 = MOVE_START + i * MOVE_EVERY
+        frames[tile] += [(t0, pos[tile]), (t0 + MOVE_LEN, empty)]
+        pos[tile] = empty
+        empty = nxt
+    for t, p in pos.items():
+        assert p == t, "puzzle must end solved"
+        frames[t].append((LOOP, p))
+    return frames
+
+
+def hero(theme: Theme) -> str:
+    H = 300
+    o = _open(W, H, "Om Modi, Business Analyst. Turning business questions into data-driven decisions.", theme)
+    a = o.append
+    a(
+        f'<defs><radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" '
+        f'gradientTransform="translate(120 40) scale(520 300)"><stop offset="0" stop-color="{theme.accent}" stop-opacity=".16"/>'
+        f'<stop offset="1" stop-color="{theme.accent}" stop-opacity="0"/></radialGradient>'
+        f'<pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" '
+        f'fill="{theme.border}"/></pattern>'
+        f'<clipPath id="tc"><rect width="{TILE}" height="{TILE}" rx="9"/></clipPath>'
+        f'<clipPath id="card"><rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="13"/></clipPath></defs>'
+    )
+    a(f'<g clip-path="url(#card)"><rect width="{W}" height="{H}" fill="url(#dots)" opacity=".55"/>'
+      f'<rect width="{W}" height="{H}" fill="url(#glow)"/></g>')
+
+    x = 48
+    a(f'<rect x="{x}" y="58" width="22" height="3" rx="1.5" fill="{theme.accent}"/>')
+    a(
+        f'<text x="{x}" y="88" class="m" font-size="10.5" font-weight="600" letter-spacing="1.6" '
+        f'fill="{theme.accent}">{escape(C.ROLE)}</text>'
+    )
+    a(
+        f'<text x="{x - 3}" y="152" class="s" font-size="66" font-weight="800" letter-spacing="-1" '
+        f'fill="{theme.text}">{escape(C.NAME)}</text>'
+    )
+    a(
+        f'<text x="{x}" y="194" class="s" font-size="20" fill="{theme.muted}">{escape(C.TAGLINE[0])}</text>'
+        f'<text x="{x}" y="222" class="s" font-size="20" font-weight="600" fill="{theme.text}">{escape(C.TAGLINE[1])}</text>'
+    )
+    tx = x
+    for i, tool in enumerate(C.HERO_TOOLS):
+        if i:
+            a(f'<circle cx="{tx + 7:.1f}" cy="257" r="1.6" fill="{theme.faint}"/>')
+            tx += 14
+        a(f'<text x="{tx:.1f}" y="261" class="m" font-size="10.5" letter-spacing="1.2" fill="{theme.muted}">{tool}</text>')
+        tx += _text_w(tool, 10.5, mono=True) + len(tool) * 1.2
+
+    # Puzzle -> chart ----------------------------------------------------------
+    px, py = 600, 44
+    bars = [(0, 50, theme.levels[2]), (1, 112, theme.levels[3]), (2, 176, theme.levels[4])]
+    base = 3 * PITCH - GAP - 12
+    chart = [f'<g id="chart">']
+    for gy in (50, 100, 150):
+        chart.append(f'<line x1="0" y1="{gy}" x2="{3 * PITCH}" y2="{gy}" stroke="{theme.border}" stroke-dasharray="2 4"/>')
+    for col, h, fill in bars:
+        chart.append(f'<rect x="{col * PITCH + 13}" y="{base - h}" width="40" height="{h}" rx="5" fill="{fill}"/>')
+    chart.append("</g>")
+    a(f"<defs>{''.join(chart)}</defs>")
+    a(f'<rect x="{px - 8}" y="{py - 8}" width="{3 * PITCH - GAP + 16}" height="{3 * PITCH - GAP + 16}" rx="14" '
+      f'fill="{theme.surface}" stroke="{theme.border}"/>')
+
+    dur = f"{LOOP}s"
+    a(f'<g transform="translate({px},{py})"><g>'
+      f'<animate attributeName="opacity" dur="{dur}" repeatCount="indefinite" '
+      f'keyTimes="0;{0.45 / LOOP:.4f};{9.9 / LOOP:.4f};{10.35 / LOOP:.4f};1" values="0;1;1;0;0"/>')
+    for (hc, hr), frames in sorted(puzzle_frames().items()):
+        keys = ";".join(f"{t / LOOP:.4f}" for t, _ in frames)
+        vals = ";".join(f"{p[0] * PITCH},{p[1] * PITCH}" for _, p in frames)
+        a(
+            f'<g><animateTransform attributeName="transform" type="translate" dur="{dur}" repeatCount="indefinite" '
+            f'keyTimes="{keys}" values="{vals}"/>'
+            f'<rect width="{TILE}" height="{TILE}" rx="9" fill="{theme.background}"/>'
+            f'<g clip-path="url(#tc)"><use href="#chart" x="{-hc * PITCH}" y="{-hr * PITCH}"/></g>'
+            f'<rect x=".5" y=".5" width="{TILE - 1}" height="{TILE - 1}" rx="8.5" fill="none" stroke="{theme.border}"/></g>'
+        )
+    # Insight line appears once the puzzle is solved.
+    pts = [(col * PITCH + 33, base - h - 14) for col, h, _ in bars]
+    d = "M" + " L".join(f"{x},{y}" for x, y in pts)
+    length = sum(((pts[i + 1][0] - pts[i][0]) ** 2 + (pts[i + 1][1] - pts[i][1]) ** 2) ** 0.5 for i in range(2))
+    solved = MOVE_START + (len(EMPTY_PATH) - 1) * MOVE_EVERY
+    k1, k2 = (solved + 0.15) / LOOP, (solved + 1.25) / LOOP
+    a(
+        f'<path d="{d}" fill="none" stroke="{theme.text}" stroke-width="2.2" stroke-linecap="round" '
+        f'stroke-linejoin="round" stroke-dasharray="{length:.1f}" stroke-dashoffset="{length:.1f}">'
+        f'<animate attributeName="stroke-dashoffset" dur="{dur}" repeatCount="indefinite" '
+        f'keyTimes="0;{k1:.4f};{k2:.4f};1" values="{length:.1f};{length:.1f};0;0"/></path>'
+    )
+    for i, (x2, y2) in enumerate(pts):
+        kt = (solved + 0.15 + 0.55 * i) / LOOP
+        a(
+            f'<circle cx="{x2}" cy="{y2}" r="4" fill="{theme.background}" stroke="{theme.text}" stroke-width="2" opacity="0">'
+            f'<animate attributeName="opacity" dur="{dur}" repeatCount="indefinite" calcMode="discrete" '
+            f'keyTimes="0;{kt:.4f}" values="0;1"/></circle>'
+        )
+    a("</g></g>")
+    a(
+        f'<text x="{px + (3 * PITCH - GAP) / 2}" y="{py + 3 * PITCH + 26}" text-anchor="middle" class="m" font-size="9.5" '
+        f'letter-spacing="2" fill="{theme.faint}">PIECES  →  PATTERN  →  DECISION</text>'
+    )
+    a("</svg>")
+    return "".join(o)
+
+
+# --------------------------------------------------------------------------- buttons
+
+ICONS = {
+    "linkedin": '<rect x="1" y="5" width="14" height="9.5" rx="2"/><path d="M5.5 5V3.4a.9.9 0 0 1 .9-.9h3.2a.9.9 0 0 1 .9.9V5M1 9.3h14"/>',
+    "email": '<rect x="1" y="3" width="14" height="10" rx="2"/><path d="M1.8 4.2 8 9l6.2-4.8"/>',
+    "github": '<path d="M5 4 1.5 8 5 12M11 4l3.5 4-3.5 4M9.3 2.6 6.7 13.4"/>',
+    "portfolio": '<rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1.4"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1.4"/>'
+                 '<rect x="1.5" y="9" width="5.5" height="5.5" rx="1.4"/><rect x="9" y="9" width="5.5" height="5.5" rx="1.4"/>',
+    "instagram": '<rect x="1" y="4.6" width="14" height="9.6" rx="2"/><path d="M5 4.6l1.2-2h3.6l1.2 2"/><circle cx="8" cy="9.4" r="2.6"/>',
+    "theme": '<circle cx="8" cy="8" r="6.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13Z" fill="currentColor"/>',
+}
+
+
+def button(key: str, theme: Theme, primary: bool = False) -> str:
+    label, _ = C.LINKS[key]
+    h = 40
+    w = round(16 + 16 + 9 + _text_w(label, 13, bold=True) + 18)
+    fill, ink, stroke = (theme.accent, theme.background, theme.accent) if primary else (theme.surface, theme.text, theme.border)
+    icon_ink = theme.background if primary else theme.accent
+    o = _open(w, h, label, theme, frame=False)
+    o.append(f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="{h / 2 - .5}" fill="{fill}" stroke="{stroke}"/>')
+    o.append(
+        f'<g transform="translate(16 12)" fill="none" stroke="{icon_ink}" color="{icon_ink}" stroke-width="1.6" '
+        f'stroke-linecap="round" stroke-linejoin="round">{ICONS[key]}</g>'
+    )
+    o.append(f'<text x="41" y="25" class="s" font-size="13" font-weight="600" fill="{ink}">{escape(label)}</text></svg>')
+    return "".join(o)
+
+
+# --------------------------------------------------------------------------- interests
+
+def interests(theme: Theme) -> str:
+    H = 212
+    o = _open(W, H, "Professional interests: " + "; ".join(f"{t}: {', '.join(i)}" for t, i in C.INTERESTS), theme)
+    a = o.append
+    cw = (W - 56 - 2 * 14) / 3
+    for n, (title, items) in enumerate(C.INTERESTS):
+        x = 28 + n * (cw + 14)
+        a(f'<rect x="{x:.1f}" y="24" width="{cw:.1f}" height="{H - 48}" rx="12" fill="{theme.surface}" stroke="{theme.border}"/>')
+        a(f'<text x="{x + 20:.1f}" y="56" class="m" font-size="10.5" font-weight="700" fill="{theme.accent}">0{n + 1}</text>')
+        a(f'<text x="{x + 44:.1f}" y="56" class="s" font-size="15" font-weight="700" fill="{theme.text}">{escape(title)}</text>')
+        a(f'<line x1="{x + 20:.1f}" y1="72" x2="{x + cw - 20:.1f}" y2="72" stroke="{theme.border}"/>')
+        for i, item in enumerate(items):
+            y = 99 + i * 24
+            a(f'<rect x="{x + 20:.1f}" y="{y - 8}" width="7" height="7" rx="1.5" fill="{theme.levels[4 - i]}"/>')
+            a(f'<text x="{x + 36:.1f}" y="{y}" class="s" font-size="13" fill="{theme.text}">{escape(item)}</text>')
+    a("</svg>")
+    return "".join(o)
+
+
+# --------------------------------------------------------------------------- skills
+
+def skills(theme: Theme) -> str:
+    row_h = 46
+    H = 36 + len(C.SKILLS) * row_h
+    o = _open(W, H, "Technical skills: " + "; ".join(f"{g}: {', '.join(s)}" for g, s in C.SKILLS), theme)
+    a = o.append
+    for r, (group, items) in enumerate(C.SKILLS):
+        y = 22 + r * row_h
+        if r:
+            a(f'<line x1="28" y1="{y - 2}" x2="{W - 28}" y2="{y - 2}" stroke="{theme.border}" stroke-dasharray="2 4"/>')
+        a(
+            f'<text x="44" y="{y + 26}" class="m" font-size="10" font-weight="600" letter-spacing="1.3" '
+            f'fill="{theme.muted}">{escape(group.upper())}</text>'
+        )
+        x = 250
+        for item in items:
+            w = _text_w(item, 12.5) + 40
+            a(f'<rect x="{x:.1f}" y="{y + 7}" width="{w:.1f}" height="28" rx="14" fill="{theme.surface}" stroke="{theme.border}"/>')
+            a(f'<circle cx="{x + 15:.1f}" cy="{y + 21}" r="3" fill="{theme.accent}"/>')
+            a(f'<text x="{x + 26:.1f}" y="{y + 25.5}" class="s" font-size="12.5" fill="{theme.text}">{escape(item)}</text>')
+            x += w + 10
+    a("</svg>")
+    return "".join(o)
+
+
+# --------------------------------------------------------------------------- projects
+
+def _glyph(kind: str, theme: Theme) -> str:
+    acc, l2, l3, l4, line = theme.accent, theme.levels[2], theme.levels[3], theme.levels[4], theme.border
+    if kind == "line":
+        return (f'<polyline points="0,24 10,16 18,19 28,9 44,3" fill="none" stroke="{acc}" stroke-width="2" '
+                f'stroke-linecap="round" stroke-linejoin="round"/><circle cx="44" cy="3" r="2.4" fill="{acc}"/>')
+    if kind == "stack":
+        out = []
+        for i, (h1, h2) in enumerate(((8, 6), (11, 7), (9, 10), (14, 9))):
+            x = i * 12
+            out.append(f'<rect x="{x}" y="{28 - h1}" width="8" height="{h1}" rx="1.5" fill="{l3}"/>')
+            out.append(f'<rect x="{x}" y="{28 - h1 - h2 - 1.5}" width="8" height="{h2}" rx="1.5" fill="{l4}"/>')
+        return "".join(out)
+    if kind == "bars":
+        return "".join(
+            f'<rect x="{i * 9.5}" y="{28 - h}" width="7" height="{h}" rx="1.5" fill="{c}"/>'
+            for i, (h, c) in enumerate(((26, l4), (20, l4), (14, l3), (9, l2), (5, l2)))
+        )
+    if kind == "funnel":
+        return "".join(
+            f'<rect x="{x}" y="{y}" width="{w}" height="7" rx="2" fill="{c}"/>'
+            for x, y, w, c in ((0, 1, 44, l2), (7, 11, 30, l3), (14, 21, 16, l4))
+        )
+    if kind == "gauge":
+        return (f'<path d="M4 26a18 18 0 0 1 36 0" fill="none" stroke="{line}" stroke-width="5" stroke-linecap="round"/>'
+                f'<path d="M4 26a18 18 0 0 1 30.7-12.7" fill="none" stroke="{acc}" stroke-width="5" stroke-linecap="round"/>'
+                f'<path d="M22 26 31 14" stroke="{theme.text}" stroke-width="2" stroke-linecap="round"/>'
+                f'<circle cx="22" cy="26" r="2.6" fill="{theme.text}"/>')
+    if kind == "donut":
+        c = 2 * 3.14159 * 11
+        return (f'<g transform="rotate(-90 30 14)" fill="none" stroke-width="5">'
+                f'<circle cx="30" cy="14" r="11" stroke="{line}"/>'
+                f'<circle cx="30" cy="14" r="11" stroke="{l4}" stroke-dasharray="{c * .5:.1f} {c:.1f}"/>'
+                f'<circle cx="30" cy="14" r="11" stroke="{l3}" stroke-dasharray="{c * .28:.1f} {c:.1f}" '
+                f'stroke-dashoffset="{-c * .52:.1f}"/></g>')
+    raise ValueError(kind)
+
+
+def projects(theme: Theme) -> str:
+    cols, tw, th, gap = 3, (W - 56 - 28) / 3, 132, 14
+    rows = -(-len(C.PROJECTS) // cols)
+    H = 28 * 2 + rows * th + (rows - 1) * gap
+    o = _open(W, H, "Featured analytics projects: " + "; ".join(" ".join(t) for t, _, _ in C.PROJECTS), theme)
+    a = o.append
+    for i, (title, focus, glyph) in enumerate(C.PROJECTS):
+        x = 28 + (i % cols) * (tw + gap)
+        y = 28 + (i // cols) * (th + gap)
+        a(f'<rect x="{x:.1f}" y="{y}" width="{tw:.1f}" height="{th}" rx="12" fill="{theme.surface}" stroke="{theme.border}"/>')
+        a(f'<text x="{x + 20:.1f}" y="{y + 32}" class="m" font-size="10.5" font-weight="700" fill="{theme.accent}">'
+          f'{i + 1:02d}</text>')
+        a(f'<g transform="translate({x + tw - 64:.1f} {y + 16})">{_glyph(glyph, theme)}</g>')
+        for j, line in enumerate(title):
+            a(f'<text x="{x + 20:.1f}" y="{y + 70 + j * 20}" class="s" font-size="15" font-weight="700" '
+              f'fill="{theme.text}">{escape(line)}</text>')
+        a(f'<text x="{x + 20:.1f}" y="{y + th - 18}" class="s" font-size="11.5" fill="{theme.muted}">{escape(focus)}</text>')
+    a("</svg>")
+    return "".join(o)
+
+
+def all_cards(theme: Theme) -> dict[str, str]:
+    cards = {
+        "hero": hero(theme),
+        "interests": interests(theme),
+        "skills": skills(theme),
+        "projects": projects(theme),
+    }
+    for key in C.LINKS:
+        cards[f"btn-{key}"] = button(key, theme, primary=(key == "linkedin"))
+    return cards
