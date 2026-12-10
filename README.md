@@ -28,20 +28,38 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/output/pacman-contribution-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/output/pacman-contribution-light.svg">
-  <img alt="Pac-Man walking Om Modi's real GitHub contribution calendar, eating every day with contributions while four ghosts follow." src="https://raw.githubusercontent.com/OmModi-164/OmModi-164/output/pacman-contribution-light.svg" width="100%">
+  <img alt="Pac-Man hunting coins through a random maze built on Om Modi's real GitHub contribution calendar while four ghosts roam." src="https://raw.githubusercontent.com/OmModi-164/OmModi-164/output/pacman-contribution-light.svg" width="100%">
 </picture>
 
 <sub>Built daily from my real contribution calendar. Every day I contributed holds a coin, and each day a new maze with random road blocks is built over the calendar. Pac-Man hunts down the nearest coin, moving in every direction, while the ghosts roam freely: Blinky leans towards Pac-Man, Pinky tries to cut him off, Inky goes wherever chance takes him and Clyde only gives chase from a distance. Power pellets sit on my highest-count days; when Pac-Man eats one, the ghosts turn blue and flee.</sub>
 
 ### 02 / About Me
 
-I'm a Business Analyst who enjoys turning business questions into clear, structured answers. I work where business intelligence meets strategy: understanding how a business performs, finding where the opportunities are, and translating data into decisions people can act on.
+I'm a Business Analyst with 1.8+ years of experience in business analysis, strategic problem-solving and data-driven decision-making, currently at Xanadu Reality in Mumbai. I translate complex business requirements into actionable insights, evaluate business performance, identify process gaps and build recommendations that improve operational efficiency and business outcomes.
 
-- **Focus:** business performance, BI dashboards and analytical frameworks
-- **Approach:** structured problem solving, root-cause thinking and decision support
-- **Learning:** SQL, Python, predictive analytics and Generative AI
+I hold a PGDM in Business Analytics from PIBM Pune and a B.Tech in Electrical Engineering from IITRAM Ahmedabad, with additional training in Generative AI for Business Decision-Making from IIM Mumbai.
 
-### 03 / Professional Interests
+- **Focus:** KPI frameworks, performance dashboards, customer journey and funnel analysis
+- **Approach:** structured problem solving, root cause analysis, stakeholder management and cross-functional collaboration
+- **Open to:** Management Consulting, Strategy Consulting, Business Consulting and Business Analyst roles
+
+### 03 / Impact at a Glance
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/impact-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/impact-light.svg">
+  <img alt="1,800+ customer journeys analysed; 3–5% reduction in customer churn; about 40% fewer reporting inconsistencies; 200+ franchise consultants on dashboards; 5+ business functions in one KPI framework; 10,000+ customer records segmented." src="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/impact-light.svg" width="100%">
+</picture>
+
+### 04 / Experience
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/experience-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/experience-light.svg">
+  <img alt="Business Analyst at Xanadu Reality, Mumbai (Feb 2025 – Present); Data Analyst Intern at LiquidMind AI Ltd, remote (May – Jun 2024); Business Analyst Intern at Imagine PowerTree Ltd, Ahmedabad (Dec 2023 – Jan 2024)." src="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/experience-light.svg" width="100%">
+</picture>
+
+### 05 / Professional Interests
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/interests-dark.svg">
@@ -49,23 +67,31 @@ I'm a Business Analyst who enjoys turning business questions into clear, structu
   <img alt="Analytics: Business Intelligence, Data Analytics, Data Visualization, Predictive Analytics. Business: Business Strategy, Management Consulting, Business Transformation, Operational Excellence. Problem Solving: Root Cause Analysis, Structured Problem Solving, Decision Support, Process Improvement." src="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/interests-light.svg" width="100%">
 </picture>
 
-### 04 / Technical Skills
+### 06 / Technical Skills
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/skills-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/skills-light.svg">
-  <img alt="Business Intelligence: Power BI, DAX, Data Modelling. Data and Databases: SQL, Microsoft SQL Server, Excel. Programming: Python, Pandas, NumPy. Tools: GitHub, Canva." src="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/skills-light.svg" width="100%">
+  <img alt="BI and Visualization: Power BI, DAX, Tableau, Looker Studio, Excel. Data and Programming: SQL, Microsoft SQL Server, Python, Pandas, NumPy, R. Platforms and Tools: Azure Databricks, Microsoft Office, GitHub, Canva. Analytical Methods: EDA, Statistical Modelling, Time Series Analysis, Predictive Modelling. Business: KPI Frameworks, Stakeholder Management, Customer Journey Analysis, Root Cause Analysis." src="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/skills-light.svg" width="100%">
 </picture>
 
-### 05 / Featured Projects
+### 07 / Featured Projects
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/projects-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/projects-light.svg">
-  <img alt="Featured analytics work: Revenue Performance Analytics, Revenue Billing and Collection Dashboard, Inventory Analytics, Lead Conversion Analysis, Business Performance Monitoring, Brokerage Analytics." src="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/projects-light.svg" width="100%">
+  <img alt="Projects: Customer Churn Diagnostic and Retention Strategy; Why People Are Attracted to Fake Links?; From Data to Decisions: Commerce Insight Framework; plus dashboards for Revenue Performance, Revenue Billing and Collection, Inventory, Lead Conversion, Business Performance Monitoring and Brokerage Analytics." src="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/projects-light.svg" width="100%">
 </picture>
 
-### 06 / GitHub Statistics
+### 08 / Education & Certifications
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/education-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/education-light.svg">
+  <img alt="PGDM in Business Analytics, Pune Institute of Business Management (2025); B.Tech in Electrical Engineering, IITRAM Ahmedabad. Certifications: Generative AI for Data-Driven Business Decision-Making (IIM Mumbai); Data Analytics and Visualization Job Simulation (Accenture); Excel Skills Job Simulation (JPMorgan Chase and Co., Forage); PostgreSQL: Become an SQL Developer (Udemy); Mastering AWS Serverless (Udemy)." src="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/education-light.svg" width="100%">
+</picture>
+
+### 09 / GitHub Statistics
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/output/github-stats-dark.svg">
@@ -75,13 +101,13 @@ I'm a Business Analyst who enjoys turning business questions into clear, structu
 
 <sub>Generated in this repository from the GitHub API, with no third-party stats service involved.</sub>
 
-### 07 / Beyond Analytics
+### 10 / Beyond Analytics
 
 > **The puzzle enthusiast.** I enjoy solving puzzles, whether they are 2D or 3D. Finding patterns, understanding structures, and connecting individual pieces is something I genuinely enjoy. The same curiosity drives my analytical approach to business problems.
 
-### 08 / Let's Connect
+### 11 / Let's Connect
 
-I'm always open to conversations about analytics, business problems and opportunities to collaborate.
+Based in Mumbai and open to conversations about consulting, strategy and analytics roles, business problems and opportunities to collaborate.
 
 <p>
   <a href="https://linkedin.com/in/om-modi-connect"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/btn-linkedin-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/btn-linkedin-light.svg"><img alt="LinkedIn" src="https://raw.githubusercontent.com/OmModi-164/OmModi-164/main/assets/cards/btn-linkedin-light.svg" height="40"></picture></a>

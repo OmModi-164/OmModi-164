@@ -4,7 +4,7 @@ This repository is Om Modi's GitHub profile (`OmModi-164/OmModi-164`). It has tw
 
 | Part | Lives on | Built by | Changes when |
 |---|---|---|---|
-| Static cards (hero, buttons, interests, skills, projects) | `main`, `assets/cards/` | `python -m cards` (run by you) | you edit `src/cards/content.py` |
+| Static cards (hero, buttons, impact, experience, interests, skills, projects, education) | `main`, `assets/cards/` | `python -m cards` (run by you) | you edit `src/cards/content.py` |
 | Pac-Man arcade + GitHub stats card | `output` branch | `.github/workflows/pacman.yml` | daily, on demand, or when `src/pacman/` changes |
 
 Every image exists in a dark and a light version. The README picks between them with `<picture>` and `prefers-color-scheme`, which GitHub maps to the viewer's GitHub appearance setting.
@@ -29,7 +29,7 @@ src/pacman/
   __main__.py                 CLI used by the workflow
 src/cards/
   content.py                  all profile text for the static cards; edit this
-  render.py                   hero (sliding puzzle -> chart), buttons, interests, skills, projects
+  render.py                   hero, buttons, impact, experience, interests, skills, projects, education
   __main__.py                 writes assets/cards/*.svg (or --check)
 assets/cards/                 generated static cards (committed)
 tests/                        pytest suite (synthetic calendars only)
@@ -82,7 +82,7 @@ GITHUB_TOKEN=... python -m pacman --user OmModi-164 --out dist
 
 | Want to change | Edit |
 |---|---|
-| Text, skills, projects, links | `src/cards/content.py`, then `python -m cards` and commit `assets/cards/` |
+| Text, experience, impact figures, skills, projects, education, links | `src/cards/content.py`, then `python -m cards` and commit `assets/cards/` |
 | Colours | `src/pacman/themes.py` (then `python -m cards`; the arcade picks it up on its next run) |
 | Speed, maze openness, pellet count, ghost behaviour | `src/pacman/config.py` |
 | Schedule | `cron` in `.github/workflows/pacman.yml` |

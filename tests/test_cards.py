@@ -33,3 +33,14 @@ def test_puzzle_starts_scrambled_and_ends_solved():
 
 def test_committed_cards_match_source():
     assert cards_main(["--check"]) == 0
+
+
+def test_resume_cards_carry_the_resume_facts():
+    cards = all_cards(THEMES["dark"])
+    assert {"impact", "experience", "education"} <= set(cards)
+    for fact in ("1,800+", "3–5%", "~40%", "200+", "10,000+"):
+        assert fact in cards["impact"]
+    for company in ("Xanadu Reality", "LiquidMind AI Ltd", "Imagine PowerTree Ltd"):
+        assert company in cards["experience"]
+    for item in ("PGDM", "IITRAM", "IIM Mumbai", "Accenture", "Udemy"):
+        assert item in cards["education"]

@@ -91,15 +91,16 @@ def hero(theme: Theme) -> str:
         f'fill="{theme.text}">{escape(C.NAME)}</text>'
     )
     a(
-        f'<text x="{x}" y="194" class="s" font-size="20" fill="{theme.muted}">{escape(C.TAGLINE[0])}</text>'
-        f'<text x="{x}" y="222" class="s" font-size="20" font-weight="600" fill="{theme.text}">{escape(C.TAGLINE[1])}</text>'
+        f'<text x="{x}" y="188" class="s" font-size="20" fill="{theme.muted}">{escape(C.TAGLINE[0])}</text>'
+        f'<text x="{x}" y="215" class="s" font-size="20" font-weight="600" fill="{theme.text}">{escape(C.TAGLINE[1])}</text>'
     )
+    a(f'<text x="{x}" y="245" class="m" font-size="9.5" letter-spacing="1.4" fill="{theme.faint}">{escape(C.HERO_META)}</text>')
     tx = x
     for i, tool in enumerate(C.HERO_TOOLS):
         if i:
-            a(f'<circle cx="{tx + 7:.1f}" cy="257" r="1.6" fill="{theme.faint}"/>')
+            a(f'<circle cx="{tx + 7:.1f}" cy="265" r="1.6" fill="{theme.faint}"/>')
             tx += 14
-        a(f'<text x="{tx:.1f}" y="261" class="m" font-size="10.5" letter-spacing="1.2" fill="{theme.muted}">{tool}</text>')
+        a(f'<text x="{tx:.1f}" y="269" class="m" font-size="10.5" letter-spacing="1.2" fill="{theme.muted}">{tool}</text>')
         tx += _text_w(tool, 10.5, mono=True) + len(tool) * 1.2
 
     # Puzzle -> chart ----------------------------------------------------------
@@ -211,25 +212,34 @@ def interests(theme: Theme) -> str:
 # --------------------------------------------------------------------------- skills
 
 def skills(theme: Theme) -> str:
-    row_h = 46
-    H = 36 + len(C.SKILLS) * row_h
+    chip_h, line_gap, x_start, x_end = 28, 8, 236, W - 28
+    rows = []  # (group, [(item, x, line)], lines)
+    for group, items in C.SKILLS:
+        x, line, placed = x_start, 0, []
+        for item in items:
+            w = _text_w(item, 12.5) + 40
+            if x + w > x_end and placed:
+                x, line = x_start, line + 1
+            placed.append((item, x, w, line))
+            x += w + 10
+        rows.append((group, placed, line + 1))
+    H = 24 + sum(lines * (chip_h + line_gap) + 12 for _, _, lines in rows) + 8
     o = _open(W, H, "Technical skills: " + "; ".join(f"{g}: {', '.join(s)}" for g, s in C.SKILLS), theme)
     a = o.append
-    for r, (group, items) in enumerate(C.SKILLS):
-        y = 22 + r * row_h
+    y = 20
+    for r, (group, placed, lines) in enumerate(rows):
         if r:
             a(f'<line x1="28" y1="{y - 2}" x2="{W - 28}" y2="{y - 2}" stroke="{theme.border}" stroke-dasharray="2 4"/>')
         a(
             f'<text x="44" y="{y + 26}" class="m" font-size="10" font-weight="600" letter-spacing="1.3" '
             f'fill="{theme.muted}">{escape(group.upper())}</text>'
         )
-        x = 250
-        for item in items:
-            w = _text_w(item, 12.5) + 40
-            a(f'<rect x="{x:.1f}" y="{y + 7}" width="{w:.1f}" height="28" rx="14" fill="{theme.surface}" stroke="{theme.border}"/>')
-            a(f'<circle cx="{x + 15:.1f}" cy="{y + 21}" r="3" fill="{theme.accent}"/>')
-            a(f'<text x="{x + 26:.1f}" y="{y + 25.5}" class="s" font-size="12.5" fill="{theme.text}">{escape(item)}</text>')
-            x += w + 10
+        for item, x, w, line in placed:
+            cy = y + 7 + line * (chip_h + line_gap)
+            a(f'<rect x="{x:.1f}" y="{cy}" width="{w:.1f}" height="{chip_h}" rx="14" fill="{theme.surface}" stroke="{theme.border}"/>')
+            a(f'<circle cx="{x + 15:.1f}" cy="{cy + 14}" r="3" fill="{theme.accent}"/>')
+            a(f'<text x="{x + 26:.1f}" y="{cy + 18.5}" class="s" font-size="12.5" fill="{theme.text}">{escape(item)}</text>')
+        y += lines * (chip_h + line_gap) + 12
     a("</svg>")
     return "".join(o)
 
@@ -270,6 +280,23 @@ def _glyph(kind: str, theme: Theme) -> str:
                 f'<circle cx="30" cy="14" r="11" stroke="{l4}" stroke-dasharray="{c * .5:.1f} {c:.1f}"/>'
                 f'<circle cx="30" cy="14" r="11" stroke="{l3}" stroke-dasharray="{c * .28:.1f} {c:.1f}" '
                 f'stroke-dashoffset="{-c * .52:.1f}"/></g>')
+    if kind == "segments":
+        out = []
+        for i, parts in enumerate(((20, 14, 10), (12, 18, 14), (26, 10, 8))):
+            x = 0
+            for w, c in zip(parts, (l4, l3, l2)):
+                out.append(f'<rect x="{x}" y="{i * 10}" width="{w - 1.5}" height="7" rx="2" fill="{c}"/>')
+                x += w
+        return "".join(out)
+    if kind == "scatter":
+        pts = ((3, 22), (9, 17), (13, 20), (18, 12), (24, 14), (29, 8), (34, 9), (40, 3))
+        dots = "".join(f'<circle cx="{x}" cy="{y}" r="2.2" fill="{l3 if i % 3 else l4}"/>' for i, (x, y) in enumerate(pts))
+        return f'<line x1="0" y1="27" x2="44" y2="1" stroke="{line}" stroke-dasharray="2 3"/>{dots}'
+    if kind == "flow":
+        return (f'<rect x="0" y="9" width="10" height="10" rx="2.5" fill="{l2}"/>'
+                f'<rect x="17" y="9" width="10" height="10" rx="2.5" fill="{l3}"/>'
+                f'<rect x="34" y="9" width="10" height="10" rx="2.5" fill="{l4}"/>'
+                f'<path d="M11 14h5M28 14h5" stroke="{acc}" stroke-width="1.6" stroke-linecap="round"/>')
     raise ValueError(kind)
 
 
@@ -277,14 +304,14 @@ def projects(theme: Theme) -> str:
     cols, tw, th, gap = 3, (W - 56 - 28) / 3, 132, 14
     rows = -(-len(C.PROJECTS) // cols)
     H = 28 * 2 + rows * th + (rows - 1) * gap
-    o = _open(W, H, "Featured analytics projects: " + "; ".join(" ".join(t) for t, _, _ in C.PROJECTS), theme)
+    o = _open(W, H, "Featured analytics projects: " + "; ".join(" ".join(t) for t, *_ in C.PROJECTS), theme)
     a = o.append
-    for i, (title, focus, glyph) in enumerate(C.PROJECTS):
+    for i, (title, focus, glyph, tag) in enumerate(C.PROJECTS):
         x = 28 + (i % cols) * (tw + gap)
         y = 28 + (i // cols) * (th + gap)
         a(f'<rect x="{x:.1f}" y="{y}" width="{tw:.1f}" height="{th}" rx="12" fill="{theme.surface}" stroke="{theme.border}"/>')
         a(f'<text x="{x + 20:.1f}" y="{y + 32}" class="m" font-size="10.5" font-weight="700" fill="{theme.accent}">'
-          f'{i + 1:02d}</text>')
+          f'{i + 1:02d}<tspan fill="{theme.faint}" font-weight="400" font-size="9" letter-spacing="1"> {escape(tag)}</tspan></text>')
         a(f'<g transform="translate({x + tw - 64:.1f} {y + 16})">{_glyph(glyph, theme)}</g>')
         for j, line in enumerate(title):
             a(f'<text x="{x + 20:.1f}" y="{y + 70 + j * 20}" class="s" font-size="15" font-weight="700" '
@@ -294,12 +321,106 @@ def projects(theme: Theme) -> str:
     return "".join(o)
 
 
+# --------------------------------------------------------------------------- impact
+
+def impact(theme: Theme) -> str:
+    cols, gap, th = 3, 14, 84
+    tw = (W - 56 - (cols - 1) * gap) / cols
+    rows = -(-len(C.IMPACT) // cols)
+    H = 28 * 2 + rows * th + (rows - 1) * gap
+    o = _open(W, H, "Impact at a glance: " + "; ".join(f"{v} {l}" for v, l in C.IMPACT), theme)
+    a = o.append
+    for i, (value, label) in enumerate(C.IMPACT):
+        x = 28 + (i % cols) * (tw + gap)
+        y = 28 + (i // cols) * (th + gap)
+        a(f'<rect x="{x:.1f}" y="{y}" width="{tw:.1f}" height="{th}" rx="12" fill="{theme.surface}" stroke="{theme.border}"/>')
+        a(f'<rect x="{x:.1f}" y="{y + 18}" width="3" height="{th - 36}" rx="1.5" fill="{theme.accent}"/>')
+        a(f'<text x="{x + 22:.1f}" y="{y + 44}" class="s" font-size="28" font-weight="800" fill="{theme.text}">{escape(value)}</text>')
+        a(f'<text x="{x + 22:.1f}" y="{y + 66}" class="s" font-size="12" fill="{theme.muted}">{escape(label)}</text>')
+    a("</svg>")
+    return "".join(o)
+
+
+# --------------------------------------------------------------------------- experience
+
+def experience(theme: Theme) -> str:
+    entry_head, bullet_h, entry_gap = 46, 21, 18
+    H = 28 + sum(entry_head + len(e[4]) * bullet_h + entry_gap for e in C.EXPERIENCE) + 10
+    o = _open(W, H, "Experience: " + "; ".join(f"{r}, {c} ({d})" for r, c, d, _, _ in C.EXPERIENCE), theme)
+    a = o.append
+    y = 30
+    line_x = 44
+    tops = []
+    for n, (role, company, dates, place, bullets) in enumerate(C.EXPERIENCE):
+        tops.append(y)
+        current = n == 0
+        a(f'<circle cx="{line_x}" cy="{y + 10}" r="{6 if current else 5}" fill="{theme.accent if current else theme.background}" '
+          f'stroke="{theme.accent}" stroke-width="2"/>')
+        a(f'<text x="{line_x + 24}" y="{y + 15}" class="s" font-size="15.5" font-weight="700" fill="{theme.text}">{escape(role)}'
+          f'<tspan fill="{theme.accent}" font-weight="600">  ·  {escape(company)}</tspan></text>')
+        a(f'<text x="{W - 36}" y="{y + 14}" text-anchor="end" class="m" font-size="10.5" letter-spacing=".8" '
+          f'fill="{theme.muted}">{escape(dates.upper())}</text>')
+        a(f'<text x="{W - 36}" y="{y + 30}" text-anchor="end" class="s" font-size="11" fill="{theme.faint}">{escape(place)}</text>')
+        by = y + entry_head
+        for b in bullets:
+            a(f'<rect x="{line_x + 25}" y="{by - 8}" width="5" height="5" rx="1" fill="{theme.levels[3]}"/>')
+            a(f'<text x="{line_x + 38}" y="{by - 2}" class="s" font-size="12" fill="{theme.muted}">{escape(b)}</text>')
+            by += bullet_h
+        y = by + entry_gap
+    a(f'<line x1="{line_x}" y1="{tops[0] + 18}" x2="{line_x}" y2="{tops[-1] + 2}" stroke="{theme.border}" stroke-width="2"/>')
+    a("</svg>")
+    return "".join(o)
+
+
+# --------------------------------------------------------------------------- education
+
+def education(theme: Theme) -> str:
+    H = 28 + 30 + max(len(C.EDUCATION) * 66, len(C.CERTIFICATIONS) * 38) + 38
+    o = _open(W, H, "Education: " + "; ".join(f"{d}, {i}" for d, i, _ in C.EDUCATION)
+              + ". Certifications: " + "; ".join(f"{c} ({b})" for c, b in C.CERTIFICATIONS), theme)
+    a = o.append
+    lw = 330
+    rx = 28 + lw + 14
+    rw = W - 28 - rx
+    for x, w, title in ((28, lw, "EDUCATION"), (rx, rw, "CERTIFICATIONS")):
+        a(f'<rect x="{x}" y="22" width="{w}" height="{H - 44}" rx="12" fill="{theme.surface}" stroke="{theme.border}"/>')
+        a(f'<text x="{x + 20}" y="48" class="m" font-size="10" font-weight="700" letter-spacing="1.6" fill="{theme.accent}">{title}</text>')
+    y = 82
+    for degree, inst, meta in C.EDUCATION:
+        a(f'<text x="48" y="{y}" class="s" font-size="14" font-weight="700" fill="{theme.text}">{escape(degree)}</text>')
+        words, lines, cur = inst.split(), [], ""
+        for wd in words:  # wrap long institute names
+            if _text_w((cur + " " + wd).strip(), 11.5) > lw - 40 and cur:
+                lines.append(cur)
+                cur = wd
+            else:
+                cur = (cur + " " + wd).strip()
+        lines.append(cur)
+        for k, ln in enumerate(lines):
+            a(f'<text x="48" y="{y + 18 + k * 15}" class="s" font-size="11.5" fill="{theme.muted}">{escape(ln)}</text>')
+        a(f'<text x="48" y="{y + 18 + len(lines) * 15}" class="m" font-size="9.5" letter-spacing="1" fill="{theme.faint}">'
+          f'{escape(meta.upper())}</text>')
+        y += 66 + (len(lines) - 1) * 15
+    y = 80
+    for cert, issuer in C.CERTIFICATIONS:
+        a(f'<rect x="{rx + 20}" y="{y - 9}" width="6" height="6" rx="1.5" fill="{theme.levels[4]}"/>')
+        a(f'<text x="{rx + 34}" y="{y - 2}" class="s" font-size="12.5" fill="{theme.text}">{escape(cert)}</text>')
+        a(f'<text x="{rx + 34}" y="{y + 14}" class="s" font-size="11" fill="{theme.faint}">{escape(issuer)}</text>')
+        y += 38
+    a("</svg>")
+    return "".join(o)
+
+
+
 def all_cards(theme: Theme) -> dict[str, str]:
     cards = {
         "hero": hero(theme),
         "interests": interests(theme),
         "skills": skills(theme),
         "projects": projects(theme),
+        "impact": impact(theme),
+        "experience": experience(theme),
+        "education": education(theme),
     }
     for key in C.LINKS:
         cards[f"btn-{key}"] = button(key, theme, primary=(key == "linkedin"))
