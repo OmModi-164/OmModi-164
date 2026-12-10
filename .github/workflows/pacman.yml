@@ -1,0 +1,65 @@
+name: Pac-Man Contribution Arcade
+
+# Builds the Pac-Man arcade and the stats card from the live GitHub API and
+# publishes them to the `output` branch. README.md on `main` is never touched.
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # daily, 02:17 UTC (07:47 IST)
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/pacman/**"
+      - ".github/workflows/pacman.yml"
+
+permissions:
+  contents: write # needed only to push the `output` branch
+
+concurrency:
+  group: pacman-arcade
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and publish arcade
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONPATH: src
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Generate SVGs from the GitHub API
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -m pacman --user "${{ github.repository_owner }}" --out "$RUNNER_TEMP/dist"
+
+      - name: Publish to the output branch
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # A fresh orphan branch holding only the generated files keeps `output` tiny.
+          git switch --orphan output
+          cp "$RUNNER_TEMP"/dist/*.svg .
+          git add -- pacman-contribution-*.svg github-stats-*.svg
+          git commit --quiet -m "Update Pac-Man arcade and stats ($(date -u +%F))"
+          git push --force origin output
+          echo "Published: $(ls "$RUNNER_TEMP"/dist | tr '\n' ' ')" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Explain failure
+        if: failure()
+        run: |
+          {
+            echo "### Arcade update failed"
+            echo "The previous images on the \`output\` branch are still live, so the profile keeps working."
+            echo "Check the step marked in red above. See SETUP.md > Troubleshooting."
+          } >> "$GITHUB_STEP_SUMMARY"
