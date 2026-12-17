@@ -44,7 +44,7 @@
   <img alt="Pac-Man hunting coins through a random maze built on Om Modi's real GitHub contribution calendar while four faster ghosts chase him." src="https://raw.githubusercontent.com/OmModi-164/OmModi-164/output/pacman-contribution-light.svg" width="100%">
 </picture>
 
-<sub>Built daily from my real contribution calendar. Every day I contributed holds a coin, and each day a new maze with random road blocks is built over the calendar. Pac-Man is slower than every ghost, so he survives by out-thinking them: he goes for the nearest coin he can reach safely, changes his path when a ghost cuts him off, and sometimes risks a close call for a coin. Blinky chases him, Pinky tries to ambush him, Inky flanks him and Clyde gives chase from a distance. Power pellets sit on my highest-count days; when Pac-Man eats one, the ghosts turn blue and flee. Each round lasts up to 20 seconds: LEVEL CLEAR if he eats every coin, TIME UP if the clock runs out first.</sub>
+<sub>Built daily from my real contribution calendar. Every day I contributed holds a coin, and each day a new maze with random road blocks is built over the calendar. Pac-Man is slower than every ghost, so he survives by out-thinking them: he goes for the nearest coin he can reach safely, changes his path when a ghost cuts him off, and sometimes risks a close call for a coin. Blinky chases him, Pinky tries to ambush him, Inky flanks him and Clyde gives chase from a distance. Power pellets sit on my highest-count days; when Pac-Man eats one, the ghosts turn blue and flee. Each round lasts up to about 2 minutes, enough to eat every coin of a full year: LEVEL CLEAR when he does (he hurries only if he is falling behind the clock), TIME UP if the clock still runs out first.</sub>
 
 ### 02 / Trophies & Momentum
 
@@ -61,10 +61,10 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/output/github-stats-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/output/github-stats-light.svg">
-  <img alt="GitHub metrics for the last 12 months: total contributions, current and longest streak, public repositories, an activity overview spider chart of commits, pull requests, issues and code reviews, a 3D contribution calendar, contributions per weekday, the last 14 days and languages." src="https://raw.githubusercontent.com/OmModi-164/OmModi-164/output/github-stats-light.svg" width="100%">
+  <img alt="GitHub metrics for the last 12 months: total contributions, current and longest streak, public repositories, a contribution profile spider chart (consistency, streak, last 30 days, volume, weekly coverage and weekends) with the year's commits, pull requests, issues and code reviews listed beneath it, a 3D contribution calendar, contributions per weekday, the last 14 days and languages." src="https://raw.githubusercontent.com/OmModi-164/OmModi-164/output/github-stats-light.svg" width="100%">
 </picture>
 
-<sub>Rebuilt daily in this repository from the GitHub API, with no third-party stats service involved. The spider chart shows what my contributions are made of: commits, pull requests, issues and code reviews.</sub>
+<sub>Rebuilt daily in this repository from the GitHub API, with no third-party stats service involved. The spider chart shows how steady my contribution calendar is: the share of days, weeks and weekends with activity, the current streak, the last 30 days, and the year's volume against 1,000 contributions.</sub>
 
 ### 04 / GitHub Activity
 
