@@ -46,6 +46,7 @@ class ArcadeConfig:
     maze_openness: float = 0.6     # share of non-essential walls removed (higher = fewer road blocks)
     step_seconds: float = 0.08     # length of one animation step
     round_seconds: float = 125.0   # one round at most (~2 min), READY! to restart: enough to clear a full year
+    maze_attempts: int = 4         # if a day's maze cannot be cleared in time, try the next random maze
     pac_speed: float = 0.55        # cells per step (about 7 squares a second); slower than every ghost
     cells_per_coin: float = 2.0    # rough walk per remaining coin, to tell if he is behind the clock
     finish_buffer_steps: int = 40  # aim to finish this many steps (3.2 s) before the round ends
