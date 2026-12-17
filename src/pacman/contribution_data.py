@@ -83,8 +83,12 @@ query($login: String!, $id: ID!) {
     repositories(ownerAffiliations: OWNER, privacy: PUBLIC, isFork: false, first: 20,
                  orderBy: {field: PUSHED_AT, direction: DESC}) {
       nodes {
+        name
         defaultBranchRef { target { ... on Commit {
-          history(first: 100, author: {id: $id}) { nodes { committedDate } }
+          history(first: 100, author: {id: $id}) {
+            nodes { committedDate messageHeadline }
+            pageInfo { hasNextPage endCursor }
+          }
         } } }
       }
     }
@@ -92,7 +96,31 @@ query($login: String!, $id: ID!) {
 }
 """
 
+# Older pages of one repository's history, for when the newest commits are all automated.
+HABITS_PAGE_QUERY = """
+query($login: String!, $name: String!, $id: ID!, $after: String!) {
+  repository(owner: $login, name: $name) {
+    defaultBranchRef { target { ... on Commit {
+      history(first: 100, author: {id: $id}, after: $after) {
+        nodes { committedDate messageHeadline }
+        pageInfo { hasNextPage endCursor }
+      }
+    } } }
+  }
+}
+"""
+HABITS_MAX_PAGES = 15        # per repository: looks back up to 1,500 commits
+HABITS_ENOUGH = 100          # stop paging a repository once this many real commits are found
+
 EVENTS_URL = "https://api.github.com/users/{login}/events/public?per_page=40"
+
+# Commits made by the contribution-graph automation say so in their first line. They are
+# left out of "coding habits", which should describe when real commits happen.
+AUTOMATED_COMMIT_MARKERS = ("- not code", "empty commit for contribution graph")
+
+
+def is_automated(headline: str) -> bool:
+    return any(m in (headline or "") for m in AUTOMATED_COMMIT_MARKERS)
 
 
 class ContributionDataError(RuntimeError):
@@ -486,11 +514,27 @@ def fetch_extras(
             if data.get("errors"):
                 raise ContributionDataError("; ".join(e.get("message", "?") for e in data["errors"]))
             times = []
+
+            def history_of(node: Any) -> dict[str, Any]:
+                return ((((node or {}).get("defaultBranchRef") or {}).get("target") or {}).get("history")) or {}
+
             for repo in (((data.get("data") or {}).get("user") or {}).get("repositories") or {}).get("nodes") or []:
-                target = ((repo or {}).get("defaultBranchRef") or {}).get("target") or {}
-                for node in (target.get("history") or {}).get("nodes") or []:
-                    if node.get("committedDate"):
-                        times.append(node["committedDate"])
+                hist, pages, real = history_of(repo), 1, []
+                while True:
+                    for node in hist.get("nodes") or []:
+                        if node.get("committedDate") and not is_automated(node.get("messageHeadline", "")):
+                            real.append(node["committedDate"])
+                    info = hist.get("pageInfo") or {}
+                    if len(real) >= HABITS_ENOUGH or pages >= HABITS_MAX_PAGES or not info.get("hasNextPage") \
+                            or not info.get("endCursor") or not repo.get("name"):
+                        break
+                    body = json.dumps({"query": HABITS_PAGE_QUERY, "variables": {
+                        "login": login, "name": repo["name"], "id": user_id, "after": info["endCursor"]}}).encode()
+                    page = _request(GRAPHQL_URL, token, body, what="older commit times", **kw)
+                    if page.get("errors"):
+                        break
+                    hist, pages = history_of((page.get("data") or {}).get("repository")), pages + 1
+                times.extend(real)
             extras["commits"] = times
         except Exception as exc:  # noqa: BLE001 - optional data must never break the run
             warn(f"Coding habits skipped: {exc}")
