@@ -43,12 +43,15 @@ GHOSTS: tuple[GhostSpec, ...] = (
 class ArcadeConfig:
     cell: int = 10                 # contribution squares, as on GitHub ...
     gap: int = 4                   # ... with a 4px gutter (GitHub: 3) to hold maze walls
-    maze_openness: float = 0.9     # share of non-essential walls removed (higher = fewer road blocks)
+    maze_openness: float = 0.6     # share of non-essential walls removed (higher = fewer road blocks)
     step_seconds: float = 0.08     # length of one animation step
     round_seconds: float = 125.0   # one round at most (~2 min), READY! to restart: enough to clear a full year
     pac_speed: float = 0.55        # cells per step (about 7 squares a second); slower than every ghost
-    cells_per_coin: float = 1.5    # rough walk per remaining coin, to tell if he is behind the clock
+    cells_per_coin: float = 2.0    # rough walk per remaining coin, to tell if he is behind the clock
     finish_buffer_steps: int = 40  # aim to finish this many steps (3.2 s) before the round ends
+    exact_walk_below: int = 150    # with fewer coins left, measure the real walk to them instead
+    brave_after: int = 40          # steps without a coin before he starts braving the ghosts
+    walk_slack: float = 1.4        # extra walking allowed for dodging ghosts on the way
     ready_steps: int = 10          # "READY!" pause before the run
     clear_steps: int = 18          # end-screen pause after the run
     start_lead: int = 40           # Pac-Man enters about this many squares' walk before the first active day
@@ -58,8 +61,11 @@ class ArcadeConfig:
     frightened_flash_steps: int = 7
     frightened_speed: float = 0.4  # blue ghosts are slower than Pac-Man
     safety_margin: float = 0.3     # steps of head start Pac-Man wants before entering a square (brave)
-    sweep_bias: float = 0.5        # prefer coins nearer the left-most uncleared column (fewer stragglers)
-    sweep_slack: int = 6           # how many squares past the nearest coin he looks for a better one
+    wander: float = 2.5            # how strongly he picks a random nearby coin over the nearest one
+    wander_period: int = 40        # steps (3.2 s) a coin's random weight holds before it is re-rolled
+    look_ahead: int = 4            # how many squares past the nearest coin he considers
+    sweep_bias: float = 0.5        # (old setting, removed after the code update)
+    sweep_slack: int = 6           # (old setting, removed after the code update)
     risk_chance: float = 0.5       # chance he ignores most of that margin to grab a coin
     chase_steps: int = 120         # ghosts hunt Pac-Man for this long ...
     scatter_steps: int = 50        # ... then break off to their corners for this long (arcade rhythm)
