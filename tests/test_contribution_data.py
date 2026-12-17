@@ -198,7 +198,11 @@ def test_fetch_extras_collects_commit_times_and_events():
     from pacman.contribution_data import fetch_extras
 
     graph = {"data": {"user": {"repositories": {"nodes": [
-        {"defaultBranchRef": {"target": {"history": {"nodes": [{"committedDate": "2026-12-01T15:00:00Z"}]}}}},
+        {"defaultBranchRef": {"target": {"history": {"nodes": [
+            {"committedDate": "2026-12-01T15:00:00Z", "messageHeadline": "Update README"},
+            {"committedDate": "2026-12-17T07:02:19Z",
+             "messageHeadline": "chore(automation): empty commit for contribution graph [backfill] - not code"},
+        ]}}}},
         {"defaultBranchRef": None},
     ]}}}}
     events = [{"type": "WatchEvent", "created_at": "2026-12-01T15:00:00Z", "repo": {"name": "a/b"}}]
@@ -215,3 +219,39 @@ def test_fetch_extras_collects_commit_times_and_events():
 
     extras = fetch_extras("someone", "t", "U_1", opener=opener, sleep=lambda s: None)
     assert extras == {"commits": ["2026-12-01T15:00:00Z"], "events": events}
+
+
+def test_habits_page_past_automated_commits():
+    """The newest 100 commits are all automated: older pages are fetched to find real ones."""
+    import io
+    import json as _json
+
+    from pacman.contribution_data import fetch_extras
+
+    auto = "chore(automation): empty commit for contribution graph [daily] - not code"
+    first = {"data": {"user": {"repositories": {"nodes": [{"name": "OmModi-164", "defaultBranchRef": {"target": {
+        "history": {"nodes": [{"committedDate": "2026-12-17T07:00:00Z", "messageHeadline": auto}] * 100,
+                    "pageInfo": {"hasNextPage": True, "endCursor": "c1"}}}}}]}}}}
+    second = {"data": {"repository": {"defaultBranchRef": {"target": {"history": {
+        "nodes": [{"committedDate": "2026-12-14T11:59:00Z", "messageHeadline": "Add files via upload"},
+                  {"committedDate": "2026-12-10T07:00:00Z", "messageHeadline": auto}],
+        "pageInfo": {"hasNextPage": False, "endCursor": "c2"}}}}}}}
+    sent = []
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def opener(req, timeout):
+        if req.get_method() == "GET":
+            return Resp(b"[]")
+        body = _json.loads(req.data)
+        sent.append(body["variables"])
+        return Resp(_json.dumps(second if "after" in body["variables"] else first).encode())
+
+    extras = fetch_extras("OmModi-164", "t", "U_1", opener=opener, sleep=lambda s: None)
+    assert extras["commits"] == ["2026-12-14T11:59:00Z"]
+    assert sent[1] == {"login": "OmModi-164", "name": "OmModi-164", "id": "U_1", "after": "c1"}
