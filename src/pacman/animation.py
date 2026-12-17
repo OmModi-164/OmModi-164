@@ -294,6 +294,7 @@ class _Game:
         self.last_coin = cfg.ready_steps
         self.last_reverse = -99
         self.escapes = 0
+        self.top_speed = cfg.pac_speed
         self.time_up = False
         self.fleeing = False
         self.ghosts = [_Mover(h) for h in ghost_homes]
@@ -376,6 +377,7 @@ class _Game:
         if starving > 160:
             margin = -math.inf  # cornered for too long: dash for it (ghosts still can't touch him)
         best, best_score = None, None
+        front = min((p[0] for p in self.remaining), default=0)
         for q in self.graph[cur]:
             t_q = 1.0 / v
             coin_d, area = None, 0
@@ -386,13 +388,18 @@ class _Game:
                 continue
             if t_q + margin < eta(q):
                 seen, frontier, depth = {q}, [q], 0
-                while frontier and coin_d is None:
+                first = None  # depth of the nearest coin; search a little further for a better one
+                while frontier and (first is None or depth <= first + cfg.sweep_slack):
                     nxt_frontier = []
                     for x in frontier:
                         area += 1
                         if x in self.remaining:
-                            coin_d = depth
-                            break
+                            if first is None:
+                                first = depth
+                            # Sweep: prefer coins near the left-most uncleared column, so stragglers
+                            # are not left behind for a long walk back later.
+                            score = depth + cfg.sweep_bias * (x[0] - front)
+                            coin_d = score if coin_d is None else min(coin_d, score)
                         for y in self.graph[x]:
                             if y not in seen and y != cur and y not in blocked and (depth + 2) / v + margin < eta(y):
                                 seen.add(y)
@@ -412,8 +419,23 @@ class _Game:
             return cur  # boxed in by ghosts on every side: hold still, they will back off
         return best if best is not None else cur
 
+    def pace(self, step: int) -> float:
+        """Pac-Man's speed this step: his normal slow pace, unless he is behind the clock.
+
+        If the coins left would not be eaten before the round ends at the normal pace,
+        he speeds up just enough (never above 1 square a step) to finish in time.
+        """
+        cfg = self.cfg
+        v = cfg.pac_speed
+        steps_left = cfg.play_steps - (step - cfg.ready_steps) - cfg.finish_buffer_steps
+        if steps_left <= 0:
+            return 1.0
+        needed = len(self.remaining) * cfg.cells_per_coin / steps_left
+        return min(1.0, max(v, needed))
+
     def pac_step(self, step: int) -> None:
-        pac, v = self.pac, self.cfg.pac_speed
+        pac, v = self.pac, self.pace(step)
+        self.top_speed = max(self.top_speed, v)
         # A ghost will reach the square ahead first: turn back mid-corridor if behind is safer.
         if pac.nxt is not None and pac.nxt in self.blocked() and pac.cur not in self.blocked():
             pac.reverse()
