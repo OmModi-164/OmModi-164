@@ -79,10 +79,13 @@ def test_metrics_dashboard_panels(payload, theme):
     p = parse_profile(payload, exclude_repo="OmModi-164")
     m = compute_metrics(p.calendar)
     svg = render_stats(p, m, theme)
-    for title in ("ACTIVITY OVERVIEW", "CONTRIBUTIONS CALENDAR · 3D", "CONTRIBUTIONS PER WEEKDAY", "LAST 14 DAYS",
+    for title in ("CONTRIBUTION PROFILE", "CONTRIBUTIONS CALENDAR · 3D", "CONTRIBUTIONS PER WEEKDAY", "LAST 14 DAYS",
                   "CURRENT STREAK", "LONGEST STREAK"):
         assert title in svg
-    # Spider chart: the four activity types with their real counts.
+    # Spider chart axes, and the four activity types with their real counts beneath it.
+    from pacman.stats import profile_axes
+    for name, v, _ in profile_axes(p, m):
+        assert 0 <= v <= 1 and f">{round(100 * v)}%<" in svg and f">{name}<" in svg
     a = p.activity
     for name, v in (("Commits", a.commits), ("Pull requests", a.pull_requests), ("Issues", a.issues),
                     ("Code review", a.reviews)):
@@ -126,23 +129,25 @@ def test_cli_fails_cleanly_on_bad_data(tmp_path, capsys):
     assert not (tmp_path / "d").exists()
 
 
-def test_round_is_short():
+def test_round_clears_a_full_year_and_falls_back_to_time_up():
+    from dataclasses import replace
+
     from pacman.config import ArcadeConfig
 
     cfg = ArcadeConfig()
-    # A busy calendar cannot be cleared in one round: it ends on the clock, within round_seconds.
+    # Every day active: Pac-Man still eats every coin within one round (LEVEL CLEAR).
     cal = parse_profile(make_payload(date(2025, 12, 14), date(2026, 12, 14), counts=lambda d: 3)).calendar
     tl = build_timeline(cal, cfg)
-    assert tl.time_up and len(tl.eat_step) < tl.coins_total
-    assert tl.steps * cfg.step_seconds <= cfg.round_seconds + 1e-9
-    svg = render_arcade(cal, THEMES["dark"], "OmModi-164", cfg, timeline=tl)
-    assert "TIME UP" in svg and f"of {tl.coins_total} active days cleared" in svg
-    # A quiet calendar is cleared before the clock runs out.
-    quiet = parse_profile(make_payload(date(2025, 12, 14), date(2026, 12, 14),
-                                       counts=lambda d: 1 if d.day == 1 and d.month in (1, 2) else 0)).calendar
-    tl = build_timeline(quiet, cfg)
     assert not tl.time_up and len(tl.eat_step) == tl.coins_total
-    assert "LEVEL CLEAR" in render_arcade(quiet, THEMES["dark"], "OmModi-164", cfg, timeline=tl)
+    assert tl.steps * cfg.step_seconds <= cfg.round_seconds + 1e-9
+    assert "LEVEL CLEAR" in render_arcade(cal, THEMES["dark"], "OmModi-164", cfg, timeline=tl)
+    # With a short round the clock wins instead: TIME UP with the count eaten.
+    short = replace(cfg, round_seconds=20.0)
+    tl = build_timeline(cal, short)
+    assert tl.time_up and len(tl.eat_step) < tl.coins_total
+    assert tl.steps * short.step_seconds <= short.round_seconds + 1e-9
+    svg = render_arcade(cal, THEMES["dark"], "OmModi-164", short, timeline=tl)
+    assert "TIME UP" in svg and f"of {tl.coins_total} active days cleared" in svg
 
 
 # --------------------------------------------------------------------------- activity card
