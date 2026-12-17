@@ -259,3 +259,16 @@ def test_pacman_wanders_instead_of_sweeping():
     # A left-to-right sweep would correlate eating order with the column at close to 1.
     assert statistics.correlation(list(range(len(cols))), cols) < 0.8
     assert sum(1 for a, b in zip(order, order[1:]) if b[0] < a[0]) > 0.15 * len(order)  # often turns back
+
+
+def test_unclearable_maze_is_replaced_by_the_next_one():
+    from dataclasses import replace
+
+    cal = cal_for(date(2025, 12, 14), date(2026, 12, 14), counts=lambda d: 3)
+    tight = replace(ArcadeConfig(), round_seconds=60.0)  # too short to clear a full year
+    one = build_timeline(cal, replace(tight, maze_attempts=1))
+    four = build_timeline(cal, tight)
+    assert one.time_up and four.time_up
+    assert len(four.eat_step) >= len(one.eat_step)  # keeps the best of the attempts
+    # With enough time the first maze that can be cleared is used.
+    assert not build_timeline(cal).time_up
