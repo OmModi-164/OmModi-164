@@ -64,8 +64,6 @@ class ArcadeConfig:
     wander: float = 2.5            # how strongly he picks a random nearby coin over the nearest one
     wander_period: int = 40        # steps (3.2 s) a coin's random weight holds before it is re-rolled
     look_ahead: int = 4            # how many squares past the nearest coin he considers
-    sweep_bias: float = 0.5        # (old setting, removed after the code update)
-    sweep_slack: int = 6           # (old setting, removed after the code update)
     risk_chance: float = 0.5       # chance he ignores most of that margin to grab a coin
     chase_steps: int = 120         # ghosts hunt Pac-Man for this long ...
     scatter_steps: int = 50        # ... then break off to their corners for this long (arcade rhythm)
