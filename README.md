@@ -2,7 +2,7 @@
   Om Modi · GitHub profile
   Static cards:  assets/cards/*.svg  (source: src/cards, regenerate with `PYTHONPATH=src python -m cards`)
   Live assets:   `output` branch     (built daily by .github/workflows/pacman.yml from the GitHub API)
-  Every image has a dark and a light variant; GitHub picks one from the viewer's appearance setting.
+  Every image has a dark and a light variant; GitHub picks one from the viewer's appearance setting..
 -->
 
 <a href="https://github.com/OmModi-164">
