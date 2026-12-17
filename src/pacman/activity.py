@@ -192,7 +192,8 @@ def render_activity(profile: Profile, theme: Theme, generated: datetime | None =
             a(f'<text x="{x:.1f}" y="{base + 15}" text-anchor="middle" class="m" font-size="9" '
               f'fill="{theme.faint}">{hr:02d}</text>')
     if not commits:
-        msg = ("Fills in as you commit to your public repositories." if profile.habits_known
+        msg = ("Fills in as you commit to your public repositories (automated commits are not counted)."
+               if profile.habits_known
                else "Commit times were not available on this run.")
         a(f'<text x="{28 + chart_w / 2}" y="{habits_y + 72}" text-anchor="middle" class="s" font-size="11" '
           f'fill="{theme.faint}">{escape(msg)}</text>')
@@ -273,6 +274,7 @@ def render_activity(profile: Profile, theme: Theme, generated: datetime | None =
         a(f'<text x="{rx + 16}" y="{low_y + 60}" class="s" font-size="11" fill="{theme.faint}">{escape(msg)}</text>')
 
     a(f'<text x="28" y="{H - 10}" class="s" font-size="10" fill="{theme.faint}">'
-      f'From the GitHub API: own commits on default branches of public repositories, and public events.</text>')
+      f'From the GitHub API: own commits on default branches of public repositories (automated contribution-graph '
+      f'commits excluded), and public events.</text>')
     a("</svg>")
     return "".join(out)
