@@ -32,7 +32,7 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: "23 6 * * *" # daily, 06:23 UTC (11:53 IST)
+    - cron: "30 2 * * *" # daily, 02:30 UTC = 08:00 IST
 
 permissions: {} # nothing by default; each job asks only for what it needs
 
@@ -182,7 +182,8 @@ jobs:
           set -eu
           today=$(date -u +%F)
           echo "BEFORE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-          echo "ORIGIN=$(date -u -d 'today 12:00' +%s)" >> "$GITHUB_ENV"
+          # Dated "now" (the run time, about 08:00 IST), never in the future.
+          echo "ORIGIN=$(date -u +%s)" >> "$GITHUB_ENV"
           recent="$(git log --format='%ad %s' --date=short)"
           if grep -q "^$today .*\[daily\]" <<< "$recent"; then
             echo "Today's daily commits already exist; nothing to do."
