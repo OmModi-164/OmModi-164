@@ -673,8 +673,21 @@ def default_seed(cal: Calendar) -> int:
 
 
 def build_timeline(cal: Calendar, cfg: ArcadeConfig | None = None, seed: int | None = None) -> Timeline:
+    """Build the day's round. If the day's random maze cannot be cleared within the round,
+    the next random maze is tried (up to ``maze_attempts``), so LEVEL CLEAR is the norm."""
     cfg = cfg or ArcadeConfig()
     seed = default_seed(cal) if seed is None else seed
+    best = None
+    for attempt in range(max(1, cfg.maze_attempts)):
+        tl = _build_round(cal, cfg, seed + attempt * 7919)
+        if not tl.time_up:
+            return tl
+        if best is None or len(tl.eat_step) > len(best.eat_step):
+            best = tl
+    return best
+
+
+def _build_round(cal: Calendar, cfg: ArcadeConfig, seed: int) -> Timeline:
     rng = random.Random(seed)
     days = calendar_nodes(cal)
     walls = build_maze(days, rng, cfg.maze_openness)
