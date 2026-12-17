@@ -1,0 +1,229 @@
+name: Contribution Graph Automation
+
+# Pushes AUTOMATED EMPTY COMMITS (no files changed, no code) to this repository's
+# default branch with bcanseco/github-contribution-graph-action. They fill the
+# GitHub contribution graph; they are not development work. Every commit says so in
+# its message ("... - not code") and carries the action's own
+# "Committed via .../autopopulate-your-contribution-graph" line.
+#
+# Two independent jobs:
+#   backfill - manual only (Actions > Run workflow). Fills 1/30/90/180/365 days ending
+#              yesterday, 1-5 commits per day. Refuses to run again once a backfill
+#              exists, unless "allow_repeat" is ticked.
+#   daily    - scheduled only. 1-5 commits for today. Never backfills.
+#
+# Never force-pushes, never rewrites history, never touches files.
+# Needs one secret: CONTRIBUTION_EMAIL = your GitHub noreply address.
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Backfill: number of days to fill, ending yesterday"
+        type: choice
+        options: ["1", "30", "90", "180", "365"]
+        default: "365"
+      allow_repeat:
+        description: "Backfill even if one already exists (adds MORE commits to those days)"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "23 6 * * *" # daily, 06:23 UTC (11:53 IST)
+
+permissions: {} # nothing by default; each job asks only for what it needs
+
+concurrency:
+  group: contribution-graph # backfill and daily never push at the same time
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    name: One-time historical backfill
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      DAYS: ${{ inputs.days }}
+      ALLOW_REPEAT: ${{ inputs.allow_repeat }}
+    steps:
+      - name: Check settings
+        env:
+          CONTRIBUTION_EMAIL: ${{ secrets.CONTRIBUTION_EMAIL }}
+        run: |
+          set -eu
+          if [ -z "${CONTRIBUTION_EMAIL:-}" ]; then
+            echo "::error title=Missing secret::Add the CONTRIBUTION_EMAIL repository secret (Settings > Secrets and variables > Actions) with your GitHub noreply address."
+            exit 1
+          fi
+          case "$CONTRIBUTION_EMAIL" in
+            *@users.noreply.github.com) ;;
+            *) echo "::error title=Not a noreply address::CONTRIBUTION_EMAIL must end in @users.noreply.github.com so your real email is never written into public commits."
+               exit 1 ;;
+          esac
+          case "$DAYS" in 1|30|90|180|365) ;; *) echo "::error title=Bad input::days must be 1, 30, 90, 180 or 365"; exit 1 ;; esac
+
+      - name: Check out the default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Refuse to repeat the backfill
+        run: |
+          set -eu
+          previous="$(git log -1 --format='%h on %cs' --grep='\[backfill\]' || true)"
+          if [ -n "$previous" ] && [ "$ALLOW_REPEAT" != "true" ]; then
+            echo "::error title=Backfill already done::A backfill already exists (latest commit $previous). Re-run with 'allow_repeat' ticked only if you really want more commits on those days."
+            exit 1
+          fi
+          echo "BEFORE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          # Commits are dated 12:00 UTC (17:30 IST) so each lands on the intended calendar day.
+          echo "ORIGIN=$(date -u -d 'yesterday 12:00' +%s)" >> "$GITHUB_ENV"
+
+      - name: Push backfill commits (empty, 1-5 per day)
+        uses: bcanseco/github-contribution-graph-action@2.0.2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GIT_EMAIL: ${{ secrets.CONTRIBUTION_EMAIL }}
+          GIT_BRANCH: ${{ github.event.repository.default_branch }}
+          GIT_COMMIT_MESSAGE: "chore(automation): empty commit for contribution graph [backfill] - not code"
+          ORIGIN_TIMESTAMP: ${{ env.ORIGIN }}
+          MAX_DAYS: ${{ inputs.days }}
+          MIN_COMMITS_PER_DAY: 1
+          MAX_COMMITS_PER_DAY: 5
+          INCLUDE_WEEKDAYS: true
+          INCLUDE_WEEKENDS: true
+          FORCE_PUSH: false
+
+      - name: Verify what was pushed
+        run: |
+          set -eu
+          git fetch --quiet origin "$DEFAULT_BRANCH"
+          new="origin/$DEFAULT_BRANCH"
+          git merge-base --is-ancestor "$BEFORE_SHA" "$new" \
+            || { echo "::error title=History changed::The previous history is no longer on $DEFAULT_BRANCH."; exit 1; }
+          count=$(git rev-list --count "$BEFORE_SHA..$new")
+          # Read each list once, then use here-strings: "sort | head" can fail under pipefail.
+          dates="$(git log --format=%ad --date=short "$BEFORE_SHA..$new")"
+          dates="$(sort <<< "$dates")"
+          days=$(sort -u <<< "$dates" | wc -l)
+          per_day="$(uniq -c <<< "$dates" | awk '{print $1}' | sort -n)"
+          lo=$(sed -n '1p' <<< "$per_day"); hi=$(sed -n '$p' <<< "$per_day")
+          first=$(sed -n '1p' <<< "$dates"); last=$(sed -n '$p' <<< "$dates")
+          changed=$(git diff --name-only "$BEFORE_SHA" "$new" | wc -l)
+          emails="$(git log --format=%ae "$BEFORE_SHA..$new")"
+          other_email=$(grep -vc '@users.noreply.github.com$' <<< "$emails" || true)
+          {
+            echo "### Backfill pushed to \`$DEFAULT_BRANCH\`"
+            echo "- Commits: **$count** empty commits over **$days** days ($first to $last)"
+            echo "- Commits per day: $lo to $hi"
+            echo "- Files changed: $changed · non-noreply author emails: $other_email · history preserved: yes"
+            echo "- These are automated empty commits, not development work."
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$count" -ge 1 ] || { echo "::error title=Nothing pushed::No new commits reached $DEFAULT_BRANCH."; exit 1; }
+          [ "$days" -eq "$DAYS" ] || { echo "::error title=Unexpected day count::Expected $DAYS days, found $days."; exit 1; }
+          [ "$lo" -ge 1 ] && [ "$hi" -le 5 ] || { echo "::error title=Unexpected commits per day::Found $lo-$hi per day."; exit 1; }
+          [ "$changed" -eq 0 ] || { echo "::error title=Files changed::Empty commits should not change files."; exit 1; }
+          [ "$other_email" -eq 0 ] || { echo "::error title=Email::Some commits do not use a noreply address."; exit 1; }
+
+      - name: Explain failure
+        if: failure()
+        run: |
+          {
+            echo "### Backfill failed"
+            echo "Nothing was force-pushed and existing history is untouched. Check the step marked in red:"
+            echo "- **Check settings**: add or fix the CONTRIBUTION_EMAIL secret (must be your noreply address)."
+            echo "- **Refuse to repeat**: a backfill already exists; tick 'allow_repeat' only if you want more commits."
+            echo "- **Push backfill commits**: 'Permission denied' means Settings > Actions > General > Workflow permissions must allow read and write; 'protected branch' means the default branch blocks pushes."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  daily:
+    name: Daily commits (today only)
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Check settings
+        env:
+          CONTRIBUTION_EMAIL: ${{ secrets.CONTRIBUTION_EMAIL }}
+        run: |
+          set -eu
+          if [ -z "${CONTRIBUTION_EMAIL:-}" ]; then
+            echo "::error title=Missing secret::Add the CONTRIBUTION_EMAIL repository secret with your GitHub noreply address."
+            exit 1
+          fi
+          case "$CONTRIBUTION_EMAIL" in
+            *@users.noreply.github.com) ;;
+            *) echo "::error title=Not a noreply address::CONTRIBUTION_EMAIL must end in @users.noreply.github.com."; exit 1 ;;
+          esac
+
+      - name: Check out the default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 50
+          persist-credentials: false
+
+      - name: Skip if today is already done
+        id: today
+        run: |
+          set -eu
+          today=$(date -u +%F)
+          echo "BEFORE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "ORIGIN=$(date -u -d 'today 12:00' +%s)" >> "$GITHUB_ENV"
+          recent="$(git log --format='%ad %s' --date=short)"
+          if grep -q "^$today .*\[daily\]" <<< "$recent"; then
+            echo "Today's daily commits already exist; nothing to do."
+            echo "### Daily commits: already done for $today" >> "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push today's commits (empty, 1-5)
+        if: steps.today.outputs.skip != 'true'
+        uses: bcanseco/github-contribution-graph-action@2.0.2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GIT_EMAIL: ${{ secrets.CONTRIBUTION_EMAIL }}
+          GIT_BRANCH: ${{ github.event.repository.default_branch }}
+          GIT_COMMIT_MESSAGE: "chore(automation): empty commit for contribution graph [daily] - not code"
+          ORIGIN_TIMESTAMP: ${{ env.ORIGIN }}
+          MAX_DAYS: 1
+          MIN_COMMITS_PER_DAY: 1
+          MAX_COMMITS_PER_DAY: 5
+          INCLUDE_WEEKDAYS: true
+          INCLUDE_WEEKENDS: true
+          FORCE_PUSH: false
+
+      - name: Verify what was pushed
+        if: steps.today.outputs.skip != 'true'
+        run: |
+          set -eu
+          git fetch --quiet origin "$DEFAULT_BRANCH"
+          new="origin/$DEFAULT_BRANCH"
+          git merge-base --is-ancestor "$BEFORE_SHA" "$new" \
+            || { echo "::error title=History changed::The previous history is no longer on $DEFAULT_BRANCH."; exit 1; }
+          count=$(git rev-list --count "$BEFORE_SHA..$new")
+          days=$(git log --format=%ad --date=short "$BEFORE_SHA..$new" | sort -u)
+          echo "### Daily commits: $count empty commit(s) on $days (automated, not development work)" >> "$GITHUB_STEP_SUMMARY"
+          [ "$count" -ge 1 ] && [ "$count" -le 5 ] || { echo "::error title=Unexpected count::Expected 1-5 commits, found $count."; exit 1; }
+          [ "$days" = "$(date -u +%F)" ] || { echo "::error title=Wrong day::Commits landed on $days."; exit 1; }
+
+      - name: Explain failure
+        if: failure()
+        run: |
+          {
+            echo "### Daily commits failed"
+            echo "Nothing was force-pushed and existing history is untouched. Check the step marked in red:"
+            echo "- **Check settings**: add or fix the CONTRIBUTION_EMAIL secret (must be your noreply address)."
+            echo "- **Push today's commits**: 'Permission denied' means Settings > Actions > General > Workflow permissions must allow read and write; 'protected branch' means the default branch blocks pushes."
+          } >> "$GITHUB_STEP_SUMMARY"
