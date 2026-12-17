@@ -233,13 +233,29 @@ def test_quiet_year_starts_near_the_action():
 
 
 def test_pacman_only_hurries_when_behind_the_clock():
+    from dataclasses import replace
+
     from pacman.animation import _Game
 
-    cfg = ArcadeConfig()
+    cfg = replace(ArcadeConfig(), exact_walk_below=0)  # per-coin estimate only
     game = _Game.__new__(_Game)
     game.cfg = cfg
+    game._walk_key, game._walk, game._steps_seen = None, 0.0, 0
     game.remaining = set(range(10))
     assert game.pace(cfg.ready_steps) == cfg.pac_speed  # plenty of time: normal slow pace
     late = cfg.ready_steps + cfg.play_steps - cfg.finish_buffer_steps - 20
     game.remaining = set(range(60))
     assert cfg.pac_speed < game.pace(late) <= 1.0  # behind: speeds up, never above 1 square a step
+
+
+def test_pacman_wanders_instead_of_sweeping():
+    """On a full calendar he does not clear the year in one left-to-right pass."""
+    cal = cal_for(date(2025, 12, 14), date(2026, 12, 14), counts=lambda d: 3)
+    tl = build_timeline(cal)
+    import statistics
+
+    order = sorted(tl.eat_step, key=lambda p: tl.eat_step[p])
+    cols = [p[0] for p in order]
+    # A left-to-right sweep would correlate eating order with the column at close to 1.
+    assert statistics.correlation(list(range(len(cols))), cols) < 0.8
+    assert sum(1 for a, b in zip(order, order[1:]) if b[0] < a[0]) > 0.15 * len(order)  # often turns back
