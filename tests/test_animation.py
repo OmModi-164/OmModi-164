@@ -204,8 +204,10 @@ def test_ghosts_hunt_pacman():
         tl = build_timeline(cal, c)
         dist = MazeDistances(neighbours(set(calendar_nodes(cal)), tl.walls))
         b = tl.ghosts[0]
+        cycle = c.chase_steps + c.scatter_steps  # only while hunting, not while scattering to corners
         ds = [dist((round(b.cols[s]), round(b.rows[s])))[tl.path[tl.pac_index[s]].pos]
-              for s in range(tl.ready_steps + 1, tl.clear_start) if not tl.frightened[s]]
+              for s in range(tl.ready_steps + 1, tl.clear_start)
+              if not tl.frightened[s] and (s - c.ready_steps) % cycle < c.chase_steps]
         return sum(ds) / len(ds)
 
     assert mean_distance(cfg) < 0.75 * mean_distance(lazy)
@@ -228,3 +230,16 @@ def test_quiet_year_starts_near_the_action():
     # A busy year still starts on the first square.
     busy = build_timeline(cal_for(*RANGES[0]))
     assert busy.path[0].pos == min(calendar_nodes(cal_for(*RANGES[0])))
+
+
+def test_pacman_only_hurries_when_behind_the_clock():
+    from pacman.animation import _Game
+
+    cfg = ArcadeConfig()
+    game = _Game.__new__(_Game)
+    game.cfg = cfg
+    game.remaining = set(range(10))
+    assert game.pace(cfg.ready_steps) == cfg.pac_speed  # plenty of time: normal slow pace
+    late = cfg.ready_steps + cfg.play_steps - cfg.finish_buffer_steps - 20
+    game.remaining = set(range(60))
+    assert cfg.pac_speed < game.pace(late) <= 1.0  # behind: speeds up, never above 1 square a step
