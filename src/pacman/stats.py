@@ -7,9 +7,10 @@ Every number shown is computed from real API data.
 Panels
 ------
 * Summary tiles: contributions, current streak (ring), longest streak, profile.
-* Contribution profile: a six-axis spider chart of the calendar (consistency,
-  streak, last 30 days, volume, weekly coverage, weekends), with the year's
-  commits, pull requests, issues and code reviews listed beneath it.
+* Contribution profile: a six-axis spider chart of recent work against your own
+  year (this week, this month, intensity, momentum, weekends, consistency), over
+  rolling windows so it moves day to day, with the year's commits, pull requests,
+  issues and code reviews listed beneath it.
 * Contributions calendar in 3D: the real calendar as isometric towers.
 * Contributions per weekday, the last 14 days, and languages.
 """
@@ -74,28 +75,51 @@ def _panel(a, x: float, y: float, w: float, h: float, title: str, theme: Theme, 
 
 # --------------------------------------------------------------------------- radar
 
-def profile_axes(profile: Profile, metrics: Metrics) -> list[tuple[str, float, str]]:
-    """Six shares (0..1) that describe the contribution calendar, with a short detail each.
+def _best_window(counts: list[int], size: int) -> int:
+    if not counts:
+        return 0
+    size = min(size, len(counts))
+    run = best = sum(counts[:size])
+    for i in range(size, len(counts)):
+        run += counts[i] - counts[i - size]
+        best = max(best, run)
+    return best
 
-    Every value is computed from the real calendar: how many days, weeks and weekends had
-    activity, how long the current streak is, how active the last 30 days were, and the
-    year's volume against 1,000 contributions.
+
+def profile_axes(profile: Profile, metrics: Metrics) -> list[tuple[str, float, str]]:
+    """Six shares (0..1) describing recent work against your own year, with a short detail each.
+
+    All are computed from the real calendar over rolling windows, so they move from day to
+    day: this week and this month against your best week and month, how intense active
+    days are against your busiest day, momentum (last 14 days against the 14 before, 50% =
+    steady), how weekends compare with weekdays, and how many of the last 90 days had any
+    activity.
     """
     days = profile.calendar.days
-    n = max(len(days), 1)
-    weeks = [w for w in profile.calendar.weeks if w]
-    active_weeks = sum(1 for w in weeks if any(d.count for d in w))
-    last30 = days[-30:]
-    weekend = [d for d in days if d.weekday in (0, 6)]
-    weekend_active = sum(1 for d in weekend if d.count)
+    counts = [d.count for d in days]
+    if not counts or not any(counts):
+        return [(n, 0.0, "") for n in ("This week", "This month", "Intensity", "Momentum", "Weekends", "Consistency")]
+    week, month = sum(counts[-7:]), sum(counts[-30:])
+    best_week, best_month = _best_window(counts, 7), _best_window(counts, 30)
+    active30 = [c for c in counts[-30:] if c]
+    busiest = max(counts)
+    intensity = (sum(active30) / len(active30)) / busiest if active30 else 0.0
+    recent, before = sum(counts[-14:]), sum(counts[-28:-14])
+    momentum = recent / (recent + before) if recent + before else 0.0
+    last90 = days[-90:]
+    wkend = [d.count for d in last90 if d.weekday in (0, 6)]
+    wkday = [d.count for d in last90 if d.weekday not in (0, 6)]
+    rate_e = sum(wkend) / max(len(wkend), 1)
+    rate_d = sum(wkday) / max(len(wkday), 1)
+    weekends = min(rate_e, rate_d) / max(rate_e, rate_d) if max(rate_e, rate_d) else 0.0
+    active90 = sum(1 for d in last90 if d.count)
     return [
-        ("Consistency", metrics.active_days / n, f"{metrics.active_days:,} of {n:,} days"),
-        ("Streak", min(1.0, metrics.current_streak / n), f"{metrics.current_streak:,} days running"),
-        ("Last 30 days", sum(1 for d in last30 if d.count) / max(len(last30), 1),
-         f"{sum(1 for d in last30 if d.count)} of {len(last30)} days"),
-        ("Volume", min(1.0, metrics.total / 1000), f"{metrics.total:,} this year"),
-        ("Weekly", active_weeks / max(len(weeks), 1), f"{active_weeks} of {len(weeks)} weeks"),
-        ("Weekends", weekend_active / max(len(weekend), 1), f"{weekend_active} of {len(weekend)} days"),
+        ("This week", week / best_week if best_week else 0.0, f"{week:,} vs best {best_week:,}"),
+        ("This month", month / best_month if best_month else 0.0, f"{month:,} vs best {best_month:,}"),
+        ("Intensity", intensity, f"{sum(active30) / max(len(active30), 1):.1f} a day vs peak {busiest}"),
+        ("Momentum", momentum, f"{recent:,} vs {before:,} (14 days)"),
+        ("Weekends", weekends, f"{rate_e:.1f} vs {rate_d:.1f} a day"),
+        ("Consistency", active90 / max(len(last90), 1), f"{active90} of {len(last90)} days"),
     ]
 
 
