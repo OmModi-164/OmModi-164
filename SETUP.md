@@ -25,7 +25,7 @@ src/pacman/
   contribution_data.py        GraphQL fetch, validation, streak/metric calculations
   animation.py                random maze; Pac-Man and the ghosts simulated together (chase + escape)
   svg_generator.py            renders the arcade as animated SVG (SMIL, no scripts)
-  stats.py                    renders the self-hosted metrics dashboard (spider chart, 3D calendar, ...)
+  stats.py                    renders the self-hosted metrics dashboard (contribution profile chart, 3D calendar, ...)
   activity.py                 renders the activity card (community, coding habits, repos, recent activity)
   __main__.py                 CLI used by the workflow
 src/cards/
@@ -79,7 +79,7 @@ GITHUB_TOKEN=... python -m pacman --user OmModi-164 --out dist
   As in the arcade, they hunt for 120 steps (9.6 s) and then break off to their corners for 50 steps (4 s). That rhythm gives Pac-Man room to breathe. Ghosts can close to within one square of him but never touch him, so every round ends with LEVEL CLEAR or TIME UP, never with Pac-Man caught.
 
   Their eyes look in the direction they're moving, and their skirts wiggle.
-- **Round:** READY! → play → end screen → repeat, 20 seconds at most (`round_seconds`). On a quiet year Pac-Man enters a short walk before your first active day (`start_lead`), on the same side of the ghost house, instead of crossing months of empty squares; a busy year starts on the first square. If Pac-Man eats every coin in time the round ends early with **LEVEL CLEAR**. Otherwise it ends with **TIME UP** and how many active days he cleared, and the next loop starts fresh. Every animation shares one clock, so the loop is seamless.
+- **Round:** READY! → play → end screen → repeat, about 2 minutes at most (`round_seconds` = 125), enough to clear a full year at the normal slow pace. If he is falling behind the clock he speeds up just enough to finish (`cells_per_coin`, `finish_buffer_steps`), never above 1 square per step. On a quiet year Pac-Man enters a short walk before your first active day (`start_lead`), on the same side of the ghost house, instead of crossing months of empty squares; a busy year starts on the first square. If Pac-Man eats every coin in time the round ends early with **LEVEL CLEAR**. Otherwise it ends with **TIME UP** and how many active days he cleared, and the next loop starts fresh. Every animation shares one clock, so the loop is seamless.
 - **Publishing:** the workflow builds the SVGs into a temp folder, creates a fresh orphan commit containing only those files, and force-pushes it to `output`. `main` and your README are never modified.
 
 ## How the metrics dashboard works
@@ -87,11 +87,11 @@ GITHUB_TOKEN=... python -m pacman --user OmModi-164 --out dist
 Built in the same workflow run, from the same single GraphQL call, and published as `github-stats-dark.svg` / `github-stats-light.svg` (file names kept so nothing else had to change):
 
 - **Summary tiles:** contributions over the last 12 months, current streak (the ring shows it against your longest), longest streak with its dates, public repositories, stars and how many repositories you contributed to.
-- **Activity overview (spider chart):** the year's commits, pull requests, issues and code reviews as shares of the total, the same mix as GitHub's own Activity overview.
+- **Contribution profile (spider chart):** six shares computed from your real calendar: consistency (days with activity), current streak, the last 30 days, volume (contributions against 1,000), weekly coverage and weekends. The year's commits, pull requests, issues and code reviews are listed beneath it.
 - **Contributions calendar · 3D:** your real calendar as towers; the taller the tower, the more contributions that day.
 - **Contributions per weekday**, **the last 14 days**, and **languages** across your public repositories (this profile repository excluded).
 
-No extra token or permission is needed: followers, join date and the activity mix are public profile data that the built-in `GITHUB_TOKEN` can read.
+No extra token or permission is needed: followers, join date and the contribution counts are public profile data that the built-in `GITHUB_TOKEN` can read.
 
 ## How the trophies card works
 
