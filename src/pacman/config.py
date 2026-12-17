@@ -43,10 +43,12 @@ GHOSTS: tuple[GhostSpec, ...] = (
 class ArcadeConfig:
     cell: int = 10                 # contribution squares, as on GitHub ...
     gap: int = 4                   # ... with a 4px gutter (GitHub: 3) to hold maze walls
-    maze_openness: float = 0.55    # share of non-essential walls removed (higher = fewer road blocks)
+    maze_openness: float = 0.9     # share of non-essential walls removed (higher = fewer road blocks)
     step_seconds: float = 0.08     # length of one animation step
-    round_seconds: float = 20.0    # one round, READY! to restart; ends early with LEVEL CLEAR, else TIME UP
+    round_seconds: float = 125.0   # one round at most (~2 min), READY! to restart: enough to clear a full year
     pac_speed: float = 0.55        # cells per step (about 7 squares a second); slower than every ghost
+    cells_per_coin: float = 1.5    # rough walk per remaining coin, to tell if he is behind the clock
+    finish_buffer_steps: int = 40  # aim to finish this many steps (3.2 s) before the round ends
     ready_steps: int = 10          # "READY!" pause before the run
     clear_steps: int = 18          # end-screen pause after the run
     start_lead: int = 40           # Pac-Man enters about this many squares' walk before the first active day
@@ -55,8 +57,10 @@ class ArcadeConfig:
     frightened_steps: int = 30     # how long ghosts stay blue
     frightened_flash_steps: int = 7
     frightened_speed: float = 0.4  # blue ghosts are slower than Pac-Man
-    safety_margin: float = 1.0     # steps of head start Pac-Man wants before entering a square
-    risk_chance: float = 0.25      # chance he ignores most of that margin to grab a coin
+    safety_margin: float = 0.3     # steps of head start Pac-Man wants before entering a square (brave)
+    sweep_bias: float = 0.5        # prefer coins nearer the left-most uncleared column (fewer stragglers)
+    sweep_slack: int = 6           # how many squares past the nearest coin he looks for a better one
+    risk_chance: float = 0.5       # chance he ignores most of that margin to grab a coin
     chase_steps: int = 120         # ghosts hunt Pac-Man for this long ...
     scatter_steps: int = 50        # ... then break off to their corners for this long (arcade rhythm)
     min_gap: float = 1.0           # ghosts never get closer than this (cells): Pac-Man always escapes
