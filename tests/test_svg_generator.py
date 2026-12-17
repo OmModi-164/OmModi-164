@@ -1,7 +1,7 @@
 import json
 import re
 import xml.etree.ElementTree as ET
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from conftest import make_payload
@@ -231,3 +231,33 @@ def test_highlights_new_profile_shows_locked_trophies(theme):
     p = parse_profile(payload)
     svg = render_highlights(p, compute_metrics(p.calendar), theme)
     assert "to unlock" in svg and "No contributions in the last 31 days yet." in svg
+
+
+def test_contribution_profile_moves_day_to_day():
+    import random
+
+    from pacman.stats import profile_axes
+
+    rng = random.Random(3)
+    counts = {date(2025, 12, 14) + timedelta(days=i): rng.randint(0, 12) for i in range(380)}
+    seen = []
+    for end in (date(2026, 12, 14), date(2026, 12, 15), date(2026, 12, 16)):
+        p = parse_profile(make_payload(date(2025, 12, 14), end, counts=lambda d: counts[d]))
+        axes = profile_axes(p, compute_metrics(p.calendar))
+        assert [n for n, _, _ in axes] == ["This week", "This month", "Intensity", "Momentum", "Weekends",
+                                           "Consistency"]
+        assert all(0 <= v <= 1 for _, v, _ in axes)
+        seen.append(tuple(round(v, 3) for _, v, _ in axes))
+    assert len(set(seen)) == 3  # a new day gives new numbers
+
+
+def test_contribution_workflow_uses_0_to_12_commits():
+    import pathlib
+
+    import yaml
+
+    wf = yaml.safe_load((pathlib.Path(__file__).resolve().parents[1] / ".github/workflows/contribution-graph.yml").read_text())
+    for job in ("backfill", "daily"):
+        step = next(s for s in wf["jobs"][job]["steps"] if str(s.get("uses", "")).startswith("bcanseco/"))
+        assert (step["env"]["MIN_COMMITS_PER_DAY"], step["env"]["MAX_COMMITS_PER_DAY"]) == (0, 12)
+        assert step["env"]["FORCE_PUSH"] is False
