@@ -283,6 +283,7 @@ class _Game:
                  start: Pos, pellets: list[Pos], ghost_homes: list[Pos], seed: int):
         self.cfg, self.days, self.graph, self.dist = cfg, days, graph, dist
         self.rng = random.Random(seed)
+        self.seed = seed
         self.pellet_set = set(pellets)
         self.remaining = {p for p, d in days.items() if d.count > 0}
         self.total_coins = len(self.remaining)
@@ -295,6 +296,7 @@ class _Game:
         self.last_reverse = -99
         self.escapes = 0
         self.top_speed = cfg.pac_speed
+        self._walk_key, self._walk, self._steps_seen = None, 0.0, 0
         self.time_up = False
         self.fleeing = False
         self.ghosts = [_Mover(h) for h in ghost_homes]
@@ -372,12 +374,11 @@ class _Game:
         if self.rng.random() < cfg.risk_chance:
             margin = 0.2  # takes a risk: cuts it fine to grab a coin
         starving = step - self.last_coin
-        if starving > 80:
+        if starving > self.cfg.brave_after:
             margin -= 1.0
-        if starving > 160:
+        if starving > 2 * self.cfg.brave_after:
             margin = -math.inf  # cornered for too long: dash for it (ghosts still can't touch him)
         best, best_score = None, None
-        front = min((p[0] for p in self.remaining), default=0)
         for q in self.graph[cur]:
             t_q = 1.0 / v
             coin_d, area = None, 0
@@ -388,17 +389,17 @@ class _Game:
                 continue
             if t_q + margin < eta(q):
                 seen, frontier, depth = {q}, [q], 0
-                first = None  # depth of the nearest coin; search a little further for a better one
-                while frontier and (first is None or depth <= first + cfg.sweep_slack):
+                first = None  # depth of the nearest coin; look a little further for another one
+                while frontier and (first is None or depth <= first + cfg.look_ahead):
                     nxt_frontier = []
                     for x in frontier:
                         area += 1
                         if x in self.remaining:
                             if first is None:
                                 first = depth
-                            # Sweep: prefer coins near the left-most uncleared column, so stragglers
-                            # are not left behind for a long walk back later.
-                            score = depth + cfg.sweep_bias * (x[0] - front)
+                            # Wander: each coin gets a random weight that holds for a few seconds,
+                            # so he picks among nearby coins at random instead of always the nearest.
+                            score = depth + cfg.wander * self.whim(x, step)
                             coin_d = score if coin_d is None else min(coin_d, score)
                         for y in self.graph[x]:
                             if y not in seen and y != cur and y not in blocked and (depth + 2) / v + margin < eta(y):
@@ -419,6 +420,11 @@ class _Game:
             return cur  # boxed in by ghosts on every side: hold still, they will back off
         return best if best is not None else cur
 
+    def whim(self, square: Pos, step: int) -> float:
+        """A random 0..1 weight for a coin, stable for ``wander_period`` steps then re-rolled."""
+        period = step // max(1, self.cfg.wander_period)
+        return random.Random(hash((self.seed, square, period)) & 0xFFFFFFFF).random()
+
     def pace(self, step: int) -> float:
         """Pac-Man's speed this step: his normal slow pace, unless he is behind the clock.
 
@@ -430,10 +436,29 @@ class _Game:
         steps_left = cfg.play_steps - (step - cfg.ready_steps) - cfg.finish_buffer_steps
         if steps_left <= 0:
             return 1.0
-        needed = len(self.remaining) * cfg.cells_per_coin / steps_left
+        needed = self.walk_left() / steps_left
         return min(1.0, max(v, needed))
 
+    def walk_left(self) -> float:
+        """Squares still to walk: a rough per-coin estimate, or for the last coins (which are
+        scattered stragglers) the real route to each next-nearest coin, recomputed every 10 steps."""
+        n = len(self.remaining)
+        if n > self.cfg.exact_walk_below:
+            return n * self.cfg.cells_per_coin
+        key = (n, self._steps_seen // 15)  # refresh every 15 steps, or when a coin is eaten
+        if self._walk_key != key:
+            here, left, total = self.pac.cur, set(self.remaining), 0
+            while left:
+                d = self.dist(here)
+                nxt = min(left, key=lambda p: (d.get(p, 10**6), p))
+                total += d.get(nxt, 0)
+                left.discard(nxt)
+                here = nxt
+            self._walk_key, self._walk = key, total * self.cfg.walk_slack  # room for dodging ghosts
+        return self._walk
+
     def pac_step(self, step: int) -> None:
+        self._steps_seen = step
         pac, v = self.pac, self.pace(step)
         self.top_speed = max(self.top_speed, v)
         # A ghost will reach the square ahead first: turn back mid-corridor if behind is safer.
@@ -441,7 +466,7 @@ class _Game:
             pac.reverse()
             self.last_reverse = step
             self.escapes += 1
-        desperate = step - self.last_coin > 160
+        desperate = step - self.last_coin > 2 * self.cfg.brave_after
         if pac.nxt is not None and step - self.last_reverse >= 4 and not self.frightened(step) and not desperate:
             eta = self.ghost_eta(step)
             ahead = eta(pac.nxt) - (1 - pac.prog) / v
