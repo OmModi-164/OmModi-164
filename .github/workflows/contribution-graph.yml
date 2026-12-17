@@ -13,6 +13,10 @@ name: Contribution Graph Automation
 #   daily    - scheduled only. 1-5 commits for today. Never backfills.
 #
 # Never force-pushes, never rewrites history, never touches files.
+#
+# Note: GitHub counts at most about 1,000 commits from a single push toward the
+# contribution graph, so a 365-day backfill (~1,100 commits) leaves its most recent
+# weeks uncounted. The 38-day option was added to fill that gap (9 Nov - 16 Dec 2026).
 # Needs one secret: CONTRIBUTION_EMAIL = your GitHub noreply address.
 
 on:
@@ -21,7 +25,7 @@ on:
       days:
         description: "Backfill: number of days to fill, ending yesterday"
         type: choice
-        options: ["1", "30", "90", "180", "365"]
+        options: ["1", "30", "38", "90", "180", "365"]
         default: "365"
       allow_repeat:
         description: "Backfill even if one already exists (adds MORE commits to those days)"
@@ -63,7 +67,7 @@ jobs:
             *) echo "::error title=Not a noreply address::CONTRIBUTION_EMAIL must end in @users.noreply.github.com so your real email is never written into public commits."
                exit 1 ;;
           esac
-          case "$DAYS" in 1|30|90|180|365) ;; *) echo "::error title=Bad input::days must be 1, 30, 90, 180 or 365"; exit 1 ;; esac
+          case "$DAYS" in 1|30|38|90|180|365) ;; *) echo "::error title=Bad input::days must be 1, 30, 38, 90, 180 or 365"; exit 1 ;; esac
 
       - name: Check out the default branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
