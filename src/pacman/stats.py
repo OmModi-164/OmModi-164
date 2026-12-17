@@ -7,8 +7,9 @@ Every number shown is computed from real API data.
 Panels
 ------
 * Summary tiles: contributions, current streak (ring), longest streak, profile.
-* Activity overview: a spider (radar) chart of commits, pull requests, issues
-  and code reviews, like GitHub's own "Activity overview".
+* Contribution profile: a six-axis spider chart of the calendar (consistency,
+  streak, last 30 days, volume, weekly coverage, weekends), with the year's
+  commits, pull requests, issues and code reviews listed beneath it.
 * Contributions calendar in 3D: the real calendar as isometric towers.
 * Contributions per weekday, the last 14 days, and languages.
 """
@@ -73,47 +74,59 @@ def _panel(a, x: float, y: float, w: float, h: float, title: str, theme: Theme, 
 
 # --------------------------------------------------------------------------- radar
 
-def radar(a, cx: float, cy: float, r: float, profile: Profile, theme: Theme) -> None:
-    """Spider chart of the year's activity mix: code review (top), issues (right),
-    pull requests (bottom), commits (left), as on GitHub's Activity overview."""
-    mix = profile.activity
-    axes = (
-        ("Code review", mix.reviews, -90),
-        ("Issues", mix.issues, 0),
-        ("Pull requests", mix.pull_requests, 90),
-        ("Commits", mix.commits, 180),
-    )
-    total = mix.public_total
+def profile_axes(profile: Profile, metrics: Metrics) -> list[tuple[str, float, str]]:
+    """Six shares (0..1) that describe the contribution calendar, with a short detail each.
+
+    Every value is computed from the real calendar: how many days, weeks and weekends had
+    activity, how long the current streak is, how active the last 30 days were, and the
+    year's volume against 1,000 contributions.
+    """
+    days = profile.calendar.days
+    n = max(len(days), 1)
+    weeks = [w for w in profile.calendar.weeks if w]
+    active_weeks = sum(1 for w in weeks if any(d.count for d in w))
+    last30 = days[-30:]
+    weekend = [d for d in days if d.weekday in (0, 6)]
+    weekend_active = sum(1 for d in weekend if d.count)
+    return [
+        ("Consistency", metrics.active_days / n, f"{metrics.active_days:,} of {n:,} days"),
+        ("Streak", min(1.0, metrics.current_streak / n), f"{metrics.current_streak:,} days running"),
+        ("Last 30 days", sum(1 for d in last30 if d.count) / max(len(last30), 1),
+         f"{sum(1 for d in last30 if d.count)} of {len(last30)} days"),
+        ("Volume", min(1.0, metrics.total / 1000), f"{metrics.total:,} this year"),
+        ("Weekly", active_weeks / max(len(weeks), 1), f"{active_weeks} of {len(weeks)} weeks"),
+        ("Weekends", weekend_active / max(len(weekend), 1), f"{weekend_active} of {len(weekend)} days"),
+    ]
+
+
+def radar(a, cx: float, cy: float, r: float, profile: Profile, metrics: Metrics, theme: Theme) -> None:
+    """Six-axis spider chart of the contribution profile (see ``profile_axes``)."""
+    axes = profile_axes(profile, metrics)
+    angs = [-90 + 60 * i for i in range(len(axes))]
     for ring in (1 / 3, 2 / 3, 1):
-        pts = " ".join(
-            f"{cx + r * ring * math.cos(math.radians(ang)):.1f},{cy + r * ring * math.sin(math.radians(ang)):.1f}"
-            for _, _, ang in axes
-        )
+        pts = " ".join(f"{cx + r * ring * math.cos(math.radians(g)):.1f},{cy + r * ring * math.sin(math.radians(g)):.1f}"
+                       for g in angs)
         a(f'<polygon points="{pts}" fill="none" stroke="{theme.border}" stroke-dasharray="{"0" if ring == 1 else "2 3"}"/>')
-    for _, _, ang in axes:
-        a(f'<line x1="{cx}" y1="{cy}" x2="{cx + r * math.cos(math.radians(ang)):.1f}" '
-          f'y2="{cy + r * math.sin(math.radians(ang)):.1f}" stroke="{theme.border}"/>')
-    if total:
-        # A small floor keeps a lopsided year readable as a shape rather than a line.
-        pts = []
-        for _, v, ang in axes:
-            d = r * max(v / total, 0.06)
-            pts.append((cx + d * math.cos(math.radians(ang)), cy + d * math.sin(math.radians(ang))))
+    for g in angs:
+        a(f'<line x1="{cx}" y1="{cy}" x2="{cx + r * math.cos(math.radians(g)):.1f}" '
+          f'y2="{cy + r * math.sin(math.radians(g)):.1f}" stroke="{theme.border}"/>')
+    if any(v for _, v, _ in axes):
+        pts = [(cx + r * max(v, 0.04) * math.cos(math.radians(g)), cy + r * max(v, 0.04) * math.sin(math.radians(g)))
+               for (_, v, _), g in zip(axes, angs)]
         poly = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
         a(f'<polygon points="{poly}" fill="{theme.accent}" fill-opacity=".25" stroke="{theme.accent}" '
           f'stroke-width="2" stroke-linejoin="round"/>')
         for x, y in pts:
-            a(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="{theme.accent}"/>')
-    for name, v, ang in axes:
-        pct = f"{round(100 * v / total)}%" if total else "–"
-        lx = cx + (r + 14) * math.cos(math.radians(ang))
-        ly = cy + (r + 14) * math.sin(math.radians(ang))
-        anchor = {0: "start", 180: "end"}.get(ang, "middle")
-        dy = {-90: -14, 90: 14}.get(ang, -3)
-        a(f'<text x="{lx:.1f}" y="{ly + dy:.1f}" text-anchor="{anchor}" class="s" font-size="12" font-weight="700" '
-          f'fill="{theme.text}">{pct}</text>')
-        a(f'<text x="{lx:.1f}" y="{ly + dy + 13:.1f}" text-anchor="{anchor}" class="s" font-size="10" '
-          f'fill="{theme.muted}">{escape(name)} · {v:,}</text>')
+            a(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.6" fill="{theme.accent}"/>')
+    for (name, v, _), g in zip(axes, angs):
+        c, sn = math.cos(math.radians(g)), math.sin(math.radians(g))
+        lx, ly = cx + (r + 10) * c, cy + (r + 10) * sn
+        anchor = "middle" if abs(c) < 0.2 else ("start" if c > 0 else "end")
+        dy = -16 if sn < -0.9 else (8 if sn > 0.9 else -2)
+        a(f'<text x="{lx:.1f}" y="{ly + dy:.1f}" text-anchor="{anchor}" class="s" font-size="11.5" font-weight="700" '
+          f'fill="{theme.text}">{round(100 * v)}%</text>')
+        a(f'<text x="{lx:.1f}" y="{ly + dy + 12:.1f}" text-anchor="{anchor}" class="s" font-size="9.5" '
+          f'fill="{theme.muted}">{escape(name)}</text>')
 
 
 # --------------------------------------------------------------------------- 3D calendar
@@ -217,12 +230,15 @@ def render_stats(profile: Profile, metrics: Metrics, theme: Theme, generated: da
     # Activity overview (radar) + 3D calendar -----------------------------------------
     py, ph = 154, 220
     lw = 300
-    _panel(a, 28, py, lw, ph, "ACTIVITY OVERVIEW", theme,
-           f"+{metrics.total - profile.activity.public_total:,} other" if metrics.total > profile.activity.public_total else "")
-    radar(a, 28 + lw / 2, py + 124, 52, profile, theme)
-    if not profile.activity.public_total:
-        a(f'<text x="{28 + lw / 2}" y="{py + ph - 12}" text-anchor="middle" class="s" font-size="10.5" '
-          f'fill="{theme.faint}">Fills in as you commit, open pull requests and review code.</text>')
+    _panel(a, 28, py, lw, ph, "CONTRIBUTION PROFILE", theme)
+    radar(a, 28 + lw / 2, py + 114, 47, profile, metrics, theme)
+    if not metrics.total:
+        a(f'<text x="{28 + lw / 2}" y="{py + 116}" text-anchor="middle" class="s" font-size="10.5" '
+          f'fill="{theme.faint}">Fills in as you commit.</text>')
+    mix = profile.activity
+    a(f'<text x="{28 + lw / 2}" y="{py + ph - 12}" text-anchor="middle" class="s" font-size="9.5" fill="{theme.faint}">'
+      f'Commits · {mix.commits:,}  ·  Pull requests · {mix.pull_requests:,}  ·  Issues · {mix.issues:,}  ·  '
+      f'Code review · {mix.reviews:,}</text>')
 
     rx, rw = 28 + lw + 14, W - 28 - (28 + lw + 14)
     note = _plural(metrics.active_days, "active day")
