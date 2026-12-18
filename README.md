@@ -78,7 +78,7 @@
 
 ### 05 / About Me
 
-I'm a Business Analyst with 1.8+ years of experience in business analysis, strategic problem-solving and data-driven decision-making, currently at Xanadu Reality in Mumbai. I translate complex business requirements into actionable insights, evaluate business performance, identify process gaps and build recommendations that improve operational efficiency and business outcomes.
+I'm a Business Analyst with 1.9 years of experience in business analysis, strategic problem-solving and data-driven decision-making, currently at Xanadu Reality in Mumbai. I translate complex business requirements into actionable insights, evaluate business performance, identify process gaps and build recommendations that improve operational efficiency and business outcomes.
 
 I hold a PGDM in Business Analytics from PIBM Pune and a B.Tech in Electrical Engineering from IITRAM Ahmedabad, with additional training in Generative AI for Business Decision-Making from IIM Mumbai.
 
