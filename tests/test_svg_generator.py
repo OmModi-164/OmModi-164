@@ -79,15 +79,15 @@ def test_metrics_dashboard_panels(payload, theme):
     p = parse_profile(payload, exclude_repo="OmModi-164")
     m = compute_metrics(p.calendar)
     svg = render_stats(p, m, theme)
-    for title in ("CONTRIBUTION PROFILE", "CONTRIBUTIONS CALENDAR · 3D", "CONTRIBUTIONS PER WEEKDAY", "LAST 14 DAYS",
+    for title in ("SKILL PROFILE", "CONTRIBUTIONS CALENDAR · 3D", "CONTRIBUTIONS PER WEEKDAY", "LAST 14 DAYS",
                   "CURRENT STREAK", "LONGEST STREAK"):
         assert title in svg
-    # Eight spider chart axes: the activity mix and four rolling measures.
+    # Eight self-rated skills from the resume, labelled as self-rated.
     from pacman.stats import profile_axes
     for name, v, _ in profile_axes(p, m):
-        assert 0 <= v <= 1 and f">{round(100 * v)}%<" in svg and f">{name}<" in svg
+        assert 0 <= v <= 1 and f">{round(100 * v)}%<" in svg and f">{name.replace('&', '&amp;')}<" in svg
     assert len(profile_axes(p, m)) == 8
-    assert f"share of {p.activity.public_total:,} contributions" in svg
+    assert "Self-rated proficiency" in svg
     assert "4 followers" in svg and "7 following" in svg
     # One top face per calendar day in the 3D calendar.
     assert svg.count('stroke-width=".4"') == len(p.calendar.days)
@@ -100,7 +100,7 @@ def test_metrics_dashboard_for_a_brand_new_profile(theme):
     p = parse_profile(pl, exclude_repo="OmModi-164")
     svg = render_stats(p, compute_metrics(p.calendar), theme)
     ET.fromstring(svg)
-    assert "Fills in as you commit" in svg and "no streak yet" in svg
+    assert "no streak yet" in svg and "SKILL PROFILE" in svg
 
 
 def test_stats_card_without_languages(theme):
@@ -231,25 +231,16 @@ def test_highlights_new_profile_shows_locked_trophies(theme):
     assert "to unlock" in svg and "No contributions in the last 31 days yet." in svg
 
 
-def test_contribution_profile_moves_day_to_day():
-    import random
+def test_skill_profile_levels_look_realistic():
+    from pacman.config import SKILL_PROFILE
 
-    from pacman.stats import profile_axes
-
-    rng = random.Random(3)
-    counts = {date(2025, 12, 14) + timedelta(days=i): rng.randint(0, 12) for i in range(380)}
-    seen = []
-    for end in (date(2026, 12, 14), date(2026, 12, 15), date(2026, 12, 16)):
-        p = parse_profile(make_payload(date(2025, 12, 14), end, counts=lambda d: counts[d]))
-        axes = profile_axes(p, compute_metrics(p.calendar))
-        assert [n for n, _, _ in axes] == ["Commits", "Pull requests", "Issues", "Code review",
-                                           "This week", "This month", "Intensity", "Momentum"]
-        assert all(0 <= v <= 1 for _, v, _ in axes)
-        seen.append(tuple(round(v, 3) for _, v, _ in axes))
-    assert len(set(seen)) == 3  # a new day gives new numbers
+    levels = [v for _, v in SKILL_PROFILE]
+    assert len(levels) == 8
+    assert all(40 <= v <= 100 for v in levels)  # nothing below 40
+    assert sum(v > 90 for v in levels) == 1     # exactly one above 90
 
 
-def test_contribution_workflow_uses_0_to_12_commits():
+def test_contribution_workflow_uses_0_to_30_commits_with_rest_days():
     import pathlib
 
     import yaml
@@ -257,5 +248,9 @@ def test_contribution_workflow_uses_0_to_12_commits():
     wf = yaml.safe_load((pathlib.Path(__file__).resolve().parents[1] / ".github/workflows/contribution-graph.yml").read_text())
     for job in ("backfill", "daily"):
         step = next(s for s in wf["jobs"][job]["steps"] if str(s.get("uses", "")).startswith("bcanseco/"))
-        assert (step["env"]["MIN_COMMITS_PER_DAY"], step["env"]["MAX_COMMITS_PER_DAY"]) == (0, 12)
+        assert (step["env"]["MIN_COMMITS_PER_DAY"], step["env"]["MAX_COMMITS_PER_DAY"]) == (0, 30)
         assert step["env"]["FORCE_PUSH"] is False
+    daily = wf["jobs"]["daily"]
+    assert 0 < int(daily["env"]["REST_DAY_PERCENT"]) < 50
+    push = next(s for s in daily["steps"] if str(s.get("uses", "")).startswith("bcanseco/"))
+    assert "rest" in push["if"]
