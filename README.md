@@ -61,7 +61,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/output/github-stats-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/OmModi-164/OmModi-164/output/github-stats-light.svg">
-  <img alt="GitHub metrics for the last 12 months: total contributions, current and longest streak, public repositories, a contribution profile spider chart (this week, this month, intensity, momentum, weekends and consistency) with the year's commits, pull requests, issues and code reviews listed beneath it, a 3D contribution calendar, contributions per weekday, the last 14 days and languages." src="https://raw.githubusercontent.com/OmModi-164/OmModi-164/output/github-stats-light.svg" width="100%">
+  <img alt="GitHub metrics for the last 12 months: total contributions, current and longest streak, public repositories, a skill profile spider chart of eight skills from my resume with self-rated levels, a 3D contribution calendar, contributions per weekday, the last 14 days and languages." src="https://raw.githubusercontent.com/OmModi-164/OmModi-164/output/github-stats-light.svg" width="100%">
 </picture>
 
 <sub>Rebuilt daily in this repository from the GitHub API, with no third-party stats service involved. The spider chart compares recent weeks with my own year: this week and this month against my best, intensity against my busiest day, momentum over the last 14 days, weekends against weekdays, and how many of the last 90 days were active. It moves every day.</sub>
