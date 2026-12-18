@@ -79,3 +79,18 @@ class ArcadeConfig:
     def play_steps(self) -> int:
         """Steps Pac-Man may play before TIME UP, leaving room for READY! and the end screen."""
         return max(1, round(self.round_seconds / self.step_seconds) - self.ready_steps - self.clear_steps)
+
+
+# Skill profile on the metrics dashboard: eight skills from Om's resume, each with a
+# SELF-RATED level from 0 to 100. These are not computed from GitHub. Edit freely; the
+# tests keep every level at 40 or more and at most one above 90.
+SKILL_PROFILE: tuple[tuple[str, int], ...] = (
+    ("Business Analysis", 92),
+    ("Power BI & DAX", 86),
+    ("SQL", 82),
+    ("Excel", 84),
+    ("Data Visualization", 80),
+    ("KPI & Performance", 85),
+    ("Stakeholders", 76),
+    ("Python", 68),
+)
