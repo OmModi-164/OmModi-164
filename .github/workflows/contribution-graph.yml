@@ -7,16 +7,18 @@ name: Contribution Graph Automation
 # "Committed via .../autopopulate-your-contribution-graph" line.
 #
 # Two independent jobs:
-#   backfill - manual only (Actions > Run workflow). Fills 1/30/38/90/180/365 days ending
-#              yesterday, a random 0-12 commits per day (0 = a day off). Refuses to run again once a backfill
+#   backfill - manual only (Actions > Run workflow). Fills 1/30/38/60 days ending
+#              yesterday, a random 0-30 commits per day (0 = a day off). Refuses to run again once a backfill
 #              exists, unless "allow_repeat" is ticked.
-#   daily    - scheduled only. A random 0-12 commits for today. Never backfills.
+#   daily    - scheduled only. Some days are rest days with no commits at all (a
+#              REST_DAY_PERCENT chance, 15%); otherwise a random 0-30 commits for today.
+#              Never backfills.
 #
 # Never force-pushes, never rewrites history, never touches files.
 #
 # Note: GitHub counts at most about 1,000 commits from a single push toward the
-# contribution graph. At 0-12 per day (about 6 on average) keep one backfill run to
-# 90 days or fewer (~550 commits); 180 or 365 days in one run would leave days uncounted.
+# contribution graph. At 0-30 per day (about 15 on average) keep one backfill run to
+# 60 days or fewer (~900 commits); longer runs would leave days uncounted.
 # The 38-day option filled the gap left by the first year-long backfill (9 Nov - 16 Dec 2026).
 # Needs one secret: CONTRIBUTION_EMAIL = your GitHub noreply address.
 
@@ -26,8 +28,8 @@ on:
       days:
         description: "Backfill: number of days to fill, ending yesterday"
         type: choice
-        options: ["1", "30", "38", "90", "180", "365"]
-        default: "365"
+        options: ["1", "30", "38", "60"]
+        default: "30"
       allow_repeat:
         description: "Backfill even if one already exists (adds MORE commits to those days)"
         type: boolean
@@ -68,7 +70,7 @@ jobs:
             *) echo "::error title=Not a noreply address::CONTRIBUTION_EMAIL must end in @users.noreply.github.com so your real email is never written into public commits."
                exit 1 ;;
           esac
-          case "$DAYS" in 1|30|38|90|180|365) ;; *) echo "::error title=Bad input::days must be 1, 30, 38, 90, 180 or 365"; exit 1 ;; esac
+          case "$DAYS" in 1|30|38|60) ;; *) echo "::error title=Bad input::days must be 1, 30, 38 or 60"; exit 1 ;; esac
 
       - name: Check out the default branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,7 +91,7 @@ jobs:
           # Commits are dated 12:00 UTC (17:30 IST) so each lands on the intended calendar day.
           echo "ORIGIN=$(date -u -d 'yesterday 12:00' +%s)" >> "$GITHUB_ENV"
 
-      - name: Push backfill commits (empty, random 0-12 per day)
+      - name: Push backfill commits (empty, random 0-30 per day)
         uses: bcanseco/github-contribution-graph-action@2.0.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -99,7 +101,7 @@ jobs:
           ORIGIN_TIMESTAMP: ${{ env.ORIGIN }}
           MAX_DAYS: ${{ inputs.days }}
           MIN_COMMITS_PER_DAY: 0
-          MAX_COMMITS_PER_DAY: 12
+          MAX_COMMITS_PER_DAY: 30
           INCLUDE_WEEKDAYS: true
           INCLUDE_WEEKENDS: true
           FORCE_PUSH: false
@@ -129,13 +131,13 @@ jobs:
             echo "- Files changed: $changed · non-noreply author emails: $other_email · history preserved: yes"
             echo "- These are automated empty commits, not development work."
           } >> "$GITHUB_STEP_SUMMARY"
-          # Days that rolled 0 have no commits, so up to DAYS days can appear, each with 1-12.
+          # Days that rolled 0 have no commits, so up to DAYS days can appear, each with 1-30.
           if [ "$count" -eq 0 ]; then
             echo "Every day rolled 0 commits; nothing to push." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           [ "$days" -le "$DAYS" ] || { echo "::error title=Unexpected day count::Expected at most $DAYS days, found $days."; exit 1; }
-          [ "$lo" -ge 1 ] && [ "$hi" -le 12 ] || { echo "::error title=Unexpected commits per day::Found $lo-$hi per day."; exit 1; }
+          [ "$lo" -ge 1 ] && [ "$hi" -le 30 ] || { echo "::error title=Unexpected commits per day::Found $lo-$hi per day."; exit 1; }
           [ "$changed" -eq 0 ] || { echo "::error title=Files changed::Empty commits should not change files."; exit 1; }
           [ "$other_email" -eq 0 ] || { echo "::error title=Email::Some commits do not use a noreply address."; exit 1; }
 
@@ -159,6 +161,7 @@ jobs:
       contents: write
     env:
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      REST_DAY_PERCENT: 15 # chance that a day gets no commits at all
     steps:
       - name: Check settings
         env:
@@ -198,8 +201,21 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Push today's commits (empty, random 0-12)
+      - name: Roll for a rest day
+        id: rest
         if: steps.today.outputs.skip != 'true'
+        run: |
+          set -eu
+          roll=$(( $(od -An -N2 -tu2 /dev/urandom) % 100 ))
+          if [ "$roll" -lt "$REST_DAY_PERCENT" ]; then
+            echo "### Daily commits: rest day for $(date -u +%F), nothing pushed (rolled $roll < $REST_DAY_PERCENT)" >> "$GITHUB_STEP_SUMMARY"
+            echo "rest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rest=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push today's commits (empty, random 0-30)
+        if: steps.today.outputs.skip != 'true' && steps.rest.outputs.rest != 'true'
         uses: bcanseco/github-contribution-graph-action@2.0.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -209,13 +225,13 @@ jobs:
           ORIGIN_TIMESTAMP: ${{ env.ORIGIN }}
           MAX_DAYS: 1
           MIN_COMMITS_PER_DAY: 0
-          MAX_COMMITS_PER_DAY: 12
+          MAX_COMMITS_PER_DAY: 30
           INCLUDE_WEEKDAYS: true
           INCLUDE_WEEKENDS: true
           FORCE_PUSH: false
 
       - name: Verify what was pushed
-        if: steps.today.outputs.skip != 'true'
+        if: steps.today.outputs.skip != 'true' && steps.rest.outputs.rest != 'true'
         run: |
           set -eu
           git fetch --quiet origin "$DEFAULT_BRANCH"
@@ -230,7 +246,7 @@ jobs:
           days="$(git log --format=%ad --date=short "$BEFORE_SHA..$new")"
           days="$(sort -u <<< "$days")"
           echo "### Daily commits: $count empty commit(s) on $days (automated, not development work)" >> "$GITHUB_STEP_SUMMARY"
-          [ "$count" -le 12 ] || { echo "::error title=Unexpected count::Expected 0-12 commits, found $count."; exit 1; }
+          [ "$count" -le 30 ] || { echo "::error title=Unexpected count::Expected 0-30 commits, found $count."; exit 1; }
           [ "$days" = "$(date -u +%F)" ] || { echo "::error title=Wrong day::Commits landed on $days."; exit 1; }
 
       - name: Explain failure
