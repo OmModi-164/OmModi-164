@@ -82,14 +82,12 @@ def test_metrics_dashboard_panels(payload, theme):
     for title in ("CONTRIBUTION PROFILE", "CONTRIBUTIONS CALENDAR · 3D", "CONTRIBUTIONS PER WEEKDAY", "LAST 14 DAYS",
                   "CURRENT STREAK", "LONGEST STREAK"):
         assert title in svg
-    # Spider chart axes, and the four activity types with their real counts beneath it.
+    # Eight spider chart axes: the activity mix and four rolling measures.
     from pacman.stats import profile_axes
     for name, v, _ in profile_axes(p, m):
         assert 0 <= v <= 1 and f">{round(100 * v)}%<" in svg and f">{name}<" in svg
-    a = p.activity
-    for name, v in (("Commits", a.commits), ("Pull requests", a.pull_requests), ("Issues", a.issues),
-                    ("Code review", a.reviews)):
-        assert f"{name} · {v:,}" in svg
+    assert len(profile_axes(p, m)) == 8
+    assert f"share of {p.activity.public_total:,} contributions" in svg
     assert "4 followers" in svg and "7 following" in svg
     # One top face per calendar day in the 3D calendar.
     assert svg.count('stroke-width=".4"') == len(p.calendar.days)
@@ -244,8 +242,8 @@ def test_contribution_profile_moves_day_to_day():
     for end in (date(2026, 12, 14), date(2026, 12, 15), date(2026, 12, 16)):
         p = parse_profile(make_payload(date(2025, 12, 14), end, counts=lambda d: counts[d]))
         axes = profile_axes(p, compute_metrics(p.calendar))
-        assert [n for n, _, _ in axes] == ["This week", "This month", "Intensity", "Momentum", "Weekends",
-                                           "Consistency"]
+        assert [n for n, _, _ in axes] == ["Commits", "Pull requests", "Issues", "Code review",
+                                           "This week", "This month", "Intensity", "Momentum"]
         assert all(0 <= v <= 1 for _, v, _ in axes)
         seen.append(tuple(round(v, 3) for _, v, _ in axes))
     assert len(set(seen)) == 3  # a new day gives new numbers
