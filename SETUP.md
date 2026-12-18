@@ -25,7 +25,7 @@ src/pacman/
   contribution_data.py        GraphQL fetch, validation, streak/metric calculations
   animation.py                random maze; Pac-Man and the ghosts simulated together (chase + escape)
   svg_generator.py            renders the arcade as animated SVG (SMIL, no scripts)
-  stats.py                    renders the self-hosted metrics dashboard (contribution profile chart, 3D calendar, ...)
+  stats.py                    renders the self-hosted metrics dashboard (skill profile chart, 3D calendar, ...)
   activity.py                 renders the activity card (community, coding habits, repos, recent activity)
   __main__.py                 CLI used by the workflow
 src/cards/
