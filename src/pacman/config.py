@@ -96,9 +96,9 @@ class ArcadeConfig:
 # ---------------------------------------------------------------------------
 
 SKILL_PROFILE: tuple[tuple[str, int], ...] = (
-    ("Business Analysis", 92),
-    ("Power BI & DAX", 89),
-    ("SQL & Python & Data Analysis", 86),
-    ("KPI & Performance", 88),
-    ("GitHub Collaboration", 72),
+    ("Business Analysis", 82),
+    ("Power BI & DAX", 73),
+    ("SQL & Python & Data Analysis", 68),
+    ("KPI & Performance", 79),
+    ("GitHub Collaboration", 76),
 )
