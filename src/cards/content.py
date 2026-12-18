@@ -9,7 +9,7 @@ NAME = "OM MODI"
 ROLE = "BUSINESS ANALYST  |  STRATEGY & CONSULTING  |  TRANSFORMATION"  # resume headline, shortened to fit the hero
 TAGLINE = ("Turning Business Questions into", "Data-Driven Decisions.")
 HERO_TOOLS = ("POWER BI", "SQL", "PYTHON", "TABLEAU", "EXCEL")
-HERO_META = "MUMBAI, INDIA  ·  1.8+ YEARS  ·  PGDM BUSINESS ANALYTICS"
+HERO_META = "MUMBAI, INDIA  ·  1.9 YEARS  ·  PGDM BUSINESS ANALYTICS"
 
 INTERESTS = (
     ("Analytics", ("Business Intelligence", "Data Analytics", "Data Visualization", "Predictive Analytics")),
