@@ -2,15 +2,14 @@
 
 Built from the same single GraphQL response as the arcade, so the profile does
 not depend on third-party stats services (which are frequently rate-limited).
-Every number shown is computed from real API data.
+Every number shown is computed from real API data, except the skill profile,
+which is a self-assessment and is labelled as one.
 
 Panels
 ------
 * Summary tiles: contributions, current streak (ring), longest streak, profile.
-* Contribution profile: an eight-axis spider chart: the year's activity mix
-  (commits, pull requests, issues, code review) and recent work against your own
-  year (this week, this month, intensity, momentum, on rolling windows that move
-  day to day).
+* Skill profile: an eight-axis spider chart of skills from the resume with
+  self-rated levels (``SKILL_PROFILE`` in config.py), labelled as self-rated.
 * Contributions calendar in 3D: the real calendar as isometric towers.
 * Contributions per weekday, the last 14 days, and languages.
 """
@@ -21,6 +20,7 @@ import math
 from datetime import date, datetime, timezone
 from xml.sax.saxutils import escape
 
+from .config import SKILL_PROFILE
 from .contribution_data import Metrics, Profile
 from .themes import FONT_MONO, FONT_SANS, Theme
 
@@ -75,59 +75,16 @@ def _panel(a, x: float, y: float, w: float, h: float, title: str, theme: Theme, 
 
 # --------------------------------------------------------------------------- radar
 
-def _best_window(counts: list[int], size: int) -> int:
-    if not counts:
-        return 0
-    size = min(size, len(counts))
-    run = best = sum(counts[:size])
-    for i in range(size, len(counts)):
-        run += counts[i] - counts[i - size]
-        best = max(best, run)
-    return best
-
-
-AXES = ("Commits", "Pull requests", "Issues", "Code review", "This week", "This month", "Intensity", "Momentum")
-
-
 def profile_axes(profile: Profile, metrics: Metrics) -> list[tuple[str, float, str]]:
-    """Eight shares (0..1), each with a short detail, all computed from real data.
+    """Eight skills from the resume with their self-rated levels (0..1), from ``SKILL_PROFILE``.
 
-    * Commits, pull requests, issues, code review: the year's activity mix, as shares of
-      the total, like GitHub's own Activity overview.
-    * This week, this month: the last 7 and 30 days against your best 7 and 30 days.
-    * Intensity: average per active day (last 30 days) against your busiest day.
-    * Momentum: the last 14 days against the 14 before (50% = steady).
-
-    The four calendar shares use rolling windows, so they move from day to day.
+    These are a self-assessment, not GitHub data; the chart says so beneath it.
     """
-    mix = profile.activity
-    total = mix.public_total
-    out = [
-        ("Commits", mix.commits / total if total else 0.0, f"{mix.commits:,}"),
-        ("Pull requests", mix.pull_requests / total if total else 0.0, f"{mix.pull_requests:,}"),
-        ("Issues", mix.issues / total if total else 0.0, f"{mix.issues:,}"),
-        ("Code review", mix.reviews / total if total else 0.0, f"{mix.reviews:,}"),
-    ]
-    counts = [d.count for d in profile.calendar.days]
-    if not counts or not any(counts):
-        return out + [(n, 0.0, "") for n in AXES[4:]]
-    week, month = sum(counts[-7:]), sum(counts[-30:])
-    best_week, best_month = _best_window(counts, 7), _best_window(counts, 30)
-    active30 = [c for c in counts[-30:] if c]
-    busiest = max(counts)
-    intensity = (sum(active30) / len(active30)) / busiest if active30 else 0.0
-    recent, before = sum(counts[-14:]), sum(counts[-28:-14])
-    momentum = recent / (recent + before) if recent + before else 0.0
-    return out + [
-        ("This week", week / best_week if best_week else 0.0, f"{week:,} vs best {best_week:,}"),
-        ("This month", month / best_month if best_month else 0.0, f"{month:,} vs best {best_month:,}"),
-        ("Intensity", intensity, f"{sum(active30) / max(len(active30), 1):.1f} a day vs peak {busiest}"),
-        ("Momentum", momentum, f"{recent:,} vs {before:,} (14 days)"),
-    ]
+    return [(name, level / 100, "self-rated") for name, level in SKILL_PROFILE]
 
 
 def radar(a, cx: float, cy: float, r: float, profile: Profile, metrics: Metrics, theme: Theme) -> None:
-    """Six-axis spider chart of the contribution profile (see ``profile_axes``)."""
+    """Eight-axis spider chart of the skill profile (see ``profile_axes``)."""
     axes = profile_axes(profile, metrics)
     angs = [-90 + 360 / len(axes) * i for i in range(len(axes))]
     for ring in (1 / 3, 2 / 3, 1):
@@ -257,14 +214,10 @@ def render_stats(profile: Profile, metrics: Metrics, theme: Theme, generated: da
     # Activity overview (radar) + 3D calendar -----------------------------------------
     py, ph = 154, 220
     lw = 300
-    _panel(a, 28, py, lw, ph, "CONTRIBUTION PROFILE", theme)
+    _panel(a, 28, py, lw, ph, "SKILL PROFILE", theme)
     radar(a, 28 + lw / 2, py + 114, 47, profile, metrics, theme)
-    if not metrics.total:
-        a(f'<text x="{28 + lw / 2}" y="{py + 116}" text-anchor="middle" class="s" font-size="10.5" '
-          f'fill="{theme.faint}">Fills in as you commit.</text>')
-    mix = profile.activity
     a(f'<text x="{28 + lw / 2}" y="{py + ph - 12}" text-anchor="middle" class="s" font-size="9.5" fill="{theme.faint}">'
-      f'Right: share of {mix.public_total:,} contributions  ·  Left: recent days vs your best</text>')
+      f'Self-rated proficiency  ·  skills from my resume</text>')
 
     rx, rw = 28 + lw + 14, W - 28 - (28 + lw + 14)
     note = _plural(metrics.active_days, "active day")
