@@ -7,10 +7,10 @@ Every number shown is computed from real API data.
 Panels
 ------
 * Summary tiles: contributions, current streak (ring), longest streak, profile.
-* Contribution profile: a six-axis spider chart of recent work against your own
-  year (this week, this month, intensity, momentum, weekends, consistency), over
-  rolling windows so it moves day to day, with the year's commits, pull requests,
-  issues and code reviews listed beneath it.
+* Contribution profile: an eight-axis spider chart: the year's activity mix
+  (commits, pull requests, issues, code review) and recent work against your own
+  year (this week, this month, intensity, momentum, on rolling windows that move
+  day to day).
 * Contributions calendar in 3D: the real calendar as isometric towers.
 * Contributions per weekday, the last 14 days, and languages.
 """
@@ -86,19 +86,31 @@ def _best_window(counts: list[int], size: int) -> int:
     return best
 
 
-def profile_axes(profile: Profile, metrics: Metrics) -> list[tuple[str, float, str]]:
-    """Six shares (0..1) describing recent work against your own year, with a short detail each.
+AXES = ("Commits", "Pull requests", "Issues", "Code review", "This week", "This month", "Intensity", "Momentum")
 
-    All are computed from the real calendar over rolling windows, so they move from day to
-    day: this week and this month against your best week and month, how intense active
-    days are against your busiest day, momentum (last 14 days against the 14 before, 50% =
-    steady), how weekends compare with weekdays, and how many of the last 90 days had any
-    activity.
+
+def profile_axes(profile: Profile, metrics: Metrics) -> list[tuple[str, float, str]]:
+    """Eight shares (0..1), each with a short detail, all computed from real data.
+
+    * Commits, pull requests, issues, code review: the year's activity mix, as shares of
+      the total, like GitHub's own Activity overview.
+    * This week, this month: the last 7 and 30 days against your best 7 and 30 days.
+    * Intensity: average per active day (last 30 days) against your busiest day.
+    * Momentum: the last 14 days against the 14 before (50% = steady).
+
+    The four calendar shares use rolling windows, so they move from day to day.
     """
-    days = profile.calendar.days
-    counts = [d.count for d in days]
+    mix = profile.activity
+    total = mix.public_total
+    out = [
+        ("Commits", mix.commits / total if total else 0.0, f"{mix.commits:,}"),
+        ("Pull requests", mix.pull_requests / total if total else 0.0, f"{mix.pull_requests:,}"),
+        ("Issues", mix.issues / total if total else 0.0, f"{mix.issues:,}"),
+        ("Code review", mix.reviews / total if total else 0.0, f"{mix.reviews:,}"),
+    ]
+    counts = [d.count for d in profile.calendar.days]
     if not counts or not any(counts):
-        return [(n, 0.0, "") for n in ("This week", "This month", "Intensity", "Momentum", "Weekends", "Consistency")]
+        return out + [(n, 0.0, "") for n in AXES[4:]]
     week, month = sum(counts[-7:]), sum(counts[-30:])
     best_week, best_month = _best_window(counts, 7), _best_window(counts, 30)
     active30 = [c for c in counts[-30:] if c]
@@ -106,27 +118,18 @@ def profile_axes(profile: Profile, metrics: Metrics) -> list[tuple[str, float, s
     intensity = (sum(active30) / len(active30)) / busiest if active30 else 0.0
     recent, before = sum(counts[-14:]), sum(counts[-28:-14])
     momentum = recent / (recent + before) if recent + before else 0.0
-    last90 = days[-90:]
-    wkend = [d.count for d in last90 if d.weekday in (0, 6)]
-    wkday = [d.count for d in last90 if d.weekday not in (0, 6)]
-    rate_e = sum(wkend) / max(len(wkend), 1)
-    rate_d = sum(wkday) / max(len(wkday), 1)
-    weekends = min(rate_e, rate_d) / max(rate_e, rate_d) if max(rate_e, rate_d) else 0.0
-    active90 = sum(1 for d in last90 if d.count)
-    return [
+    return out + [
         ("This week", week / best_week if best_week else 0.0, f"{week:,} vs best {best_week:,}"),
         ("This month", month / best_month if best_month else 0.0, f"{month:,} vs best {best_month:,}"),
         ("Intensity", intensity, f"{sum(active30) / max(len(active30), 1):.1f} a day vs peak {busiest}"),
         ("Momentum", momentum, f"{recent:,} vs {before:,} (14 days)"),
-        ("Weekends", weekends, f"{rate_e:.1f} vs {rate_d:.1f} a day"),
-        ("Consistency", active90 / max(len(last90), 1), f"{active90} of {len(last90)} days"),
     ]
 
 
 def radar(a, cx: float, cy: float, r: float, profile: Profile, metrics: Metrics, theme: Theme) -> None:
     """Six-axis spider chart of the contribution profile (see ``profile_axes``)."""
     axes = profile_axes(profile, metrics)
-    angs = [-90 + 60 * i for i in range(len(axes))]
+    angs = [-90 + 360 / len(axes) * i for i in range(len(axes))]
     for ring in (1 / 3, 2 / 3, 1):
         pts = " ".join(f"{cx + r * ring * math.cos(math.radians(g)):.1f},{cy + r * ring * math.sin(math.radians(g)):.1f}"
                        for g in angs)
@@ -261,8 +264,7 @@ def render_stats(profile: Profile, metrics: Metrics, theme: Theme, generated: da
           f'fill="{theme.faint}">Fills in as you commit.</text>')
     mix = profile.activity
     a(f'<text x="{28 + lw / 2}" y="{py + ph - 12}" text-anchor="middle" class="s" font-size="9.5" fill="{theme.faint}">'
-      f'Commits · {mix.commits:,}  ·  Pull requests · {mix.pull_requests:,}  ·  Issues · {mix.issues:,}  ·  '
-      f'Code review · {mix.reviews:,}</text>')
+      f'Right: share of {mix.public_total:,} contributions  ·  Left: recent days vs your best</text>')
 
     rx, rw = 28 + lw + 14, W - 28 - (28 + lw + 14)
     note = _plural(metrics.active_days, "active day")
