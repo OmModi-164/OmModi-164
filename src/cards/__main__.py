@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     files = build()
     if args.check:
-        stale = [n for n, svg in files.items() if not (OUT / n).exists() or (OUT / n).read_text(encoding="utf-8") != svg]
+        stale = [n for n, svg in files.items() if not (OUT / n).exists() or (OUT / n).read_text(encoding="utf-8").rstrip("\n") != svg.rstrip("\n")]
         extra = sorted(p.name for p in OUT.glob("*.svg") if p.name not in files)
         if stale or extra:
             print("Stale cards:", ", ".join(stale) or "-", "| Unexpected:", ", ".join(extra) or "-")
