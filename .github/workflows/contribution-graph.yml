@@ -101,7 +101,7 @@ jobs:
           ORIGIN_TIMESTAMP: ${{ env.ORIGIN }}
           MAX_DAYS: ${{ inputs.days }}
           MIN_COMMITS_PER_DAY: 0
-          MAX_COMMITS_PER_DAY: 30
+          MAX_COMMITS_PER_DAY: 11
           INCLUDE_WEEKDAYS: true
           INCLUDE_WEEKENDS: true
           FORCE_PUSH: false
@@ -137,7 +137,7 @@ jobs:
             exit 0
           fi
           [ "$days" -le "$DAYS" ] || { echo "::error title=Unexpected day count::Expected at most $DAYS days, found $days."; exit 1; }
-          [ "$lo" -ge 1 ] && [ "$hi" -le 30 ] || { echo "::error title=Unexpected commits per day::Found $lo-$hi per day."; exit 1; }
+          [ "$lo" -ge 1 ] && [ "$hi" -le 11 ] || { echo "::error title=Unexpected commits per day::Found $lo-$hi per day."; exit 1; }
           [ "$changed" -eq 0 ] || { echo "::error title=Files changed::Empty commits should not change files."; exit 1; }
           [ "$other_email" -eq 0 ] || { echo "::error title=Email::Some commits do not use a noreply address."; exit 1; }
 
@@ -161,7 +161,7 @@ jobs:
       contents: write
     env:
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-      REST_DAY_PERCENT: 15 # chance that a day gets no commits at all
+      REST_DAY_PERCENT: 25 # chance that a day gets no commits at all
     steps:
       - name: Check settings
         env:
@@ -225,7 +225,7 @@ jobs:
           ORIGIN_TIMESTAMP: ${{ env.ORIGIN }}
           MAX_DAYS: 1
           MIN_COMMITS_PER_DAY: 0
-          MAX_COMMITS_PER_DAY: 30
+          MAX_COMMITS_PER_DAY: 11
           INCLUDE_WEEKDAYS: true
           INCLUDE_WEEKENDS: true
           FORCE_PUSH: false
@@ -246,7 +246,7 @@ jobs:
           days="$(git log --format=%ad --date=short "$BEFORE_SHA..$new")"
           days="$(sort -u <<< "$days")"
           echo "### Daily commits: $count empty commit(s) on $days (automated, not development work)" >> "$GITHUB_STEP_SUMMARY"
-          [ "$count" -le 30 ] || { echo "::error title=Unexpected count::Expected 0-30 commits, found $count."; exit 1; }
+          [ "$count" -le 11 ] || { echo "::error title=Unexpected count::Expected 0-30 commits, found $count."; exit 1; }
           [ "$days" = "$(date -u +%F)" ] || { echo "::error title=Wrong day::Commits landed on $days."; exit 1; }
 
       - name: Explain failure
