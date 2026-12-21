@@ -161,7 +161,7 @@ jobs:
       contents: write
     env:
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-      REST_DAY_PERCENT: 40 # chance that a day gets no commits at all
+      REST_DAY_PERCENT: 25 # chance that a day gets no commits at all
     steps:
       - name: Check settings
         env:
